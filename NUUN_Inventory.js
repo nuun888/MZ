@@ -316,7 +316,7 @@
  * @target MZ
  * @plugindesc インベントリスロット管理（無料版）
  * @author NUUN
- * @version 1.0.0
+ * @version 1.0.1
  * 
  * @help
  * インベントリにスロット管理機能を追加します。

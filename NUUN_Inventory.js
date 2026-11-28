@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Inventory Slot Management(Free Version)
  * @author NUUN
- * @version 1.0.0
+ * @version 1.0.1
  * 
  * @help
  * Adds a slot-based inventory management system.
@@ -67,7 +67,10 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
- * 11/18/2026 Ver.1.0.0
+ * 11/29/2026 Ver.1.0.1
+ * Removed unnecessary processing.
+ * Corrected the acquisition check switch description in the Check Item Acquisition command.
+ * 11/28/2026 Ver.1.0.0
  * First edition.
  * 
  * @command IsAmountSlotItem
@@ -101,7 +104,7 @@
  *
  * @arg SwitchId
  * @text Acquisition Check Switch
- * @desc Specify the switch ID to store the item acquisition check result.
+ * @desc Switch ID for the acquisition check result. True if the item cannot be obtained.
  * @type switch
  * @default 0
  * 
@@ -366,6 +369,9 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/11/29 Ver.1.0.1
+ * 不要な処理を削除。
+ * アイテム入手可能判定の入手判定スイッチの説明を修正。
  * 2026/11/28 Ver.1.0.0
  * 初版
  * 
@@ -399,7 +405,7 @@
  * @default 1
  * 
  * @arg SwitchId
- * @desc アイテムの入手判定結果を格納するスイッチIDを指定します。
+ * @desc アイテムの入手判定結果を格納するスイッチIDを指定します。入手不可でtrueです。
  * @text 入手判定スイッチ
  * @type switch
  * @default 0

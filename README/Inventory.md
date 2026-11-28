@@ -1,5 +1,5 @@
 # [インベントリスロット管理（無料版）](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js)
-# Ver.1.4.0
+# Ver.1.0.0
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js)  
 #### 必須、前提プラグイン
 

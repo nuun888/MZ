@@ -1112,14 +1112,6 @@ Imported.NUUN_Inventory = true;
         this.num = 0;
         this.type = "";
         this.useItemCount = 0;
-        //以下は有償プラグイン
-        this.weight = 0.0;
-        this.maxDurability = 0;
-        this.durability = 0;
-        //以下は拡張プラグイン
-        this.equipClassId = 0;
-        this.reforgeLevel = 0;
-        this.socket = [];
     };
 
     Nuun_ItemSlot.prototype.setup = function(item, type, index) {

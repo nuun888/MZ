@@ -1,5 +1,5 @@
 # [インベントリスロット管理（無料版）](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js)
-# Ver.1.0.0
+# Ver.1.0.1
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js)  
 #### 必須、前提プラグイン
 
@@ -48,5 +48,8 @@
 ただし、設定したボタンが既存のキー割り当てと重複している場合は、Yボタン（上ボタン）でアイテムを捨てる操作に切り替わります。  
 
 ## 更新履歴
+2026/11/29 Ver.1.0.1  
+不要な処理を削除。  
+アイテム入手可能判定の入手判定スイッチの説明を修正。  
 2026/11/28 Ver.1.0.0  
 初版  

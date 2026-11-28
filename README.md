@@ -358,6 +358,7 @@ A：APNG対応(トリアコンタン様ApngPicture(APNGピクチャプラグイ�
 
 | システム　　　　　　　　　　　　　　　 | プラグイン　プラグイン数7　　　　　　　　　　 | 　　　　　　　　　　　　　　 | Ver |
 | ---------- | ------------- | ------------- | -------- |
+| [インベントリスロット管理（無料版）](https://github.com/nuun888/MZ/blob/master/README/Inventory.md) | [NUUN_MultiElement](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js) |  | 1.0.0 |
 | [複数属性](https://github.com/nuun888/MZ/blob/master/README/MultiElement.md) | [NUUN_MultiElement](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_MultiElement.js) | 共 | 1.1.0 |
 | [ドロップ率百分率化](https://github.com/nuun888/MZ/blob/master/README/DropRatePercentage.md) | [NUUN_DropRatePercentage](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_DropRatePercentage.js) |  | 1.0.1 |
 | [ドロップ率分子操作](https://github.com/nuun888/MZ/blob/master/README/DropItemMolecule.md) | [NUUN_DropItemMolecule](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_DropItemMolecule.js) |  | 1.0.0 |

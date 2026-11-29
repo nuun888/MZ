@@ -28,6 +28,7 @@
  * 
  * Log
  * 11/29/2026 Ver.1.1.0
+ * Added compatibility with NUUN_Inventory.
  * Changed the plugin to work without NUUN_Base.
  * Fixed an issue where an error occurred when displaying items with no image specified.
  * 10/13/2024 Ver.1.0.1
@@ -173,6 +174,7 @@
  * 
  * 更新履歴
  * 2026/11/29 Ver.1.1.0
+ * NUUN_Inventoryへの対応。
  * NUUN_Baseなしで実行できるように仕様を変更。
  * 画像指定がない項目を表示する際にエラーが出る問題を修正。
  * 2024/10/13 Ver.1.0.1

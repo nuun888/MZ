@@ -2,18 +2,15 @@
  * NUUN_ItemListImage .js
  * 
  * Copyright (C) 2024 NUUN
- * This software is released under the MIT License.
- * http://opensource.org/licenses/mit-license.php
  * -------------------------------------------------------------------------------------
  */
 /*:
  * @target MZ
  * @plugindesc Item list imaging
  * @author NUUN
- * @base NUUN_Base
- * @orderAfter NUUN_Base
+ * @orderAfter NUUN_Inventory
  * @orderBefore NUUN_ItemNum
- * @version 1.0.1
+ * @version 1.1.0
  * 
  * @help
  * Displays images in the item list.
@@ -23,9 +20,16 @@
  * [url]:Images directly under pictures
  * 
  * Terms of Use
- * This plugin is distributed under the MIT license.
+ * Credit: Optional
+ * Commercial use: Possible
+ * Modifications: Possible
+ * Redistribution: Possible
+ * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 11/29/2026 Ver.1.1.0
+ * Changed the plugin to work without NUUN_Base.
+ * Fixed an issue where an error occurred when displaying items with no image specified.
  * 10/13/2024 Ver.1.0.1
  * Fixed Exclude unused files in settings images to exclude them.
  * 10/12/2024 Ver.1.0.0
@@ -149,10 +153,9 @@
  * @target MZ
  * @plugindesc アイテムリスト画像化
  * @author NUUN
- * @base NUUN_Base
- * @orderAfter NUUN_Base
+ * @orderAfter NUUN_Inventory
  * @orderBefore NUUN_ItemNum
- * @version 1.0.1
+ * @version 1.1.0
  * 
  * @help
  * アイテム一覧に画像を表示させます。
@@ -162,9 +165,16 @@
  * [url]:pictures直下の画像
  * 
  * 利用規約
- * このプラグインはMITライセンスで配布しています。
+ * クレジット表記：任意
+ * 商業利用：可能
+ * 改変：可能
+ * 再配布：可能
+ * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/11/29 Ver.1.1.0
+ * NUUN_Baseなしで実行できるように仕様を変更。
+ * 画像指定がない項目を表示する際にエラーが出る問題を修正。
  * 2024/10/13 Ver.1.0.1
  * 設定画像の未使用ファイルを除外するを除外するように修正。
  * 2024/10/12 Ver.1.0.0
@@ -289,39 +299,158 @@ var Imported = Imported || {};
 Imported.NUUN_ItemListImage = true;
 
 (() => {
-    const params = Nuun_PluginParams.getPluginParams(document.currentScript);
-    const ItemWindowSetting = _getSettingParam(params.ItemWindowSetting);
-    const ShopWindowBuySetting = _getSettingParam(params.ShopWindowBuySetting);
-    const ShopWindowSellSetting = _getSettingParam(params.ShopWindowSellSetting);
-    const EquipWindowSetting = _getSettingParam(params.EquipWindowSetting);
-    const BattleWindowSetting = _getSettingParam(params.BattleWindowSetting);
-
-    function _getSettingParam(param) {
-        if (!param) {
-            const log = ($gameSystem.isJapanese() ? "入力データがありません。" : "");
-            throw ["ParameterError", log];
+    class Nuun_PluginParams_ItemListImage {
+        static getPluginParams(text) {//document.currentScript
+            try {
+                const name = String(Utils.extractFileName(text.src).split('.').shift());
+                const params = PluginManager.parameters(name);
+                if (params) {
+                    const pluginParam = new Nuun_PluginParamData(params);
+                    pluginParam.setPluginName(name);
+                    return pluginParam.getParameters();
+                }
+                return {pluginName: name};
+            } catch (error) {
+                const log = ($gameSystem.isJapanese() ? "コアスクリプトをVer.1.3.2以降に更新してください。" : "Please update the core script to version 1.3.2 or later.");
+                throw ["ParameterError", log];
+            }
         }
-        return param;
+    };
+
+    window.Nuun_PluginParams_ItemListImage = Nuun_PluginParams_ItemListImage;
+
+    class Nuun_PluginParamData {
+        constructor(text) {
+            this._parameters = JSON.parse(JSON.stringify(text, this._convertParams)) || {};
+        }
+
+        _convertParams(key, code) {
+            try {
+                return JSON.parse(code);
+            } catch (e) {
+                if (isNaN(code)) {
+                    if (!code) {
+                        return null;
+                    }
+                    try {
+                        if (code.indexOf("'") === 0 || code.indexOf('"') === 0) {
+                            return eval(code);//'または"を外す。
+                        }
+                        return !!code ? String(code) : null;
+                    } catch (e) {
+                        if (typeof {} === "object") {
+                            return code;
+                        }
+                        return !!code ? String(code) : null;
+                    }
+                } else {
+                    return String(code);
+                }
+            }
+        }
+
+        getParameters() {
+            return this._parameters;
+        }
+
+        setPluginName(name) {
+            this._parameters.pluginName = name;
+        }
+
+
+        getMetaTag(object, code) {
+            const data = object.meta[code];
+            let list = [];
+            if (data !== undefined) {
+                try {
+                    list = data.split(',');
+                } catch (error) {
+                    return this.getTextCodeMeta(data);
+                }
+                return list.map(a => this.getTextCodeMeta(a));
+            } else {
+                return undefined;
+            }
+        }
+
+        getTextCodeMeta(text) {
+            if (isNaN(text)) {
+                return text;
+            } else {
+                return Number(text);
+            }
+        }
+    };
+
+    const params = Nuun_PluginParams_ItemListImage.getPluginParams(document.currentScript);
+    const pluginName = params.pluginName;
+
+    function NuunItemListImageManager() {
+        throw new Error("This is a static class");
     }
 
+    window.NuunItemListImageManager = NuunItemListImageManager;
+
+    NuunItemListImageManager.getMetaCode = function(object, method) {
+        if (!object || !object.meta[method]) return null;
+        const meta = object.meta[method];
+        if (meta === true) {
+            return null;
+        }
+        if (meta.indexOf('[') >= 0) {
+            const log = "The parameter contains []. Please remove the [] and enter it.";
+            throw ["ParameterError", log];
+        }
+        return meta;
+    };
+
+    NuunItemListImageManager.itemListImageParams = function(code) {
+        switch (code) {
+            case 0:
+                return params.ItemWindowSetting;
+            case 1:
+                return params.ShopWindowBuySetting;
+            case 2:
+                return params.ShopWindowSellSetting;
+            case 3:
+                return params.EquipWindowSetting;
+            case 4:
+                return params.BattleWindowSetting;
+            case 5:
+                return params.ItemNameShow;
+        }
+    };
+
+    NuunItemListImageManager.LoadPictures = function(filename) {
+        const bitmap = ImageManager.loadBitmap("img/", filename);
+        return bitmap;
+    };
+
+    NuunItemListImageManager.getColorCode = function(color) {
+        if (typeof(color) === "string" && color.indexOf('#') === 0) {
+            return color;
+        }
+        return ColorManager.textColor(color);
+    };
+
     Window_Selectable.prototype.getItemImgNameX = function() {
-        return ItemWindowSetting.ItemNameX;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemNameX ?? 0;
     };
 
     Window_Selectable.prototype.getItemImgNameY = function() {
-        return ItemWindowSetting.ItemNameY;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemNameY ?? 0;
     };
 
     Window_Selectable.prototype.getItemImgNumberX = function() {
-        return ItemWindowSetting.ItemNumberX;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemNumberX ?? 0;
     };
 
     Window_Selectable.prototype.getItemImgNumberY = function() {
-        return ItemWindowSetting.ItemNumberY;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemNumberY ?? 0;
     };
 
     Window_Selectable.prototype.getItemBitmapX = function() {
-        return ItemWindowSetting.ItemBitmapX;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemBitmapX ?? -1;
     };
 
     Window_Selectable.prototype.getItemBitmapY = function() {
@@ -329,12 +458,13 @@ Imported.NUUN_ItemListImage = true;
     };
 
     Window_Selectable.prototype.isItemName = function() {
-        return params.ItemNameShow;
+        return NuunItemListImageManager.itemListImageParams(5);
     };
 
     Window_Selectable.prototype.getItemBitmap = function(item) {
-        _metaCheck(item.meta.ItemListImg)
-        return item.meta.ItemListImg ? ImageManager.nuun_LoadPictures("pictures/"+ item.meta.ItemListImg) : null
+        if (!item.meta.ItemListImg) return null;
+        const image = NuunItemListImageManager.getMetaCode(item, "ItemListImg");
+        return image ? NuunItemListImageManager.LoadPictures("pictures/" + image) : null;
     };
 
     Window_Selectable.prototype.drawItemGraphic = function(bitmap, x, y, width, height) {
@@ -342,17 +472,18 @@ Imported.NUUN_ItemListImage = true;
         const scale_y = height / bitmap.height;
         const scale = Math.min(scale_x, scale_y);
         const itemBitmapX = this.getItemBitmapX();
-        const x2 = itemBitmapX >= 0 ? itemBitmapX : (width / 2 - (bitmap.width / 2 * scale)) + x;
+        const x2 = x + (itemBitmapX >= 0 ? itemBitmapX : (width - bitmap.width * scale) / 2);
         const y2 = y + this.getItemBitmapY();
         this.contents.blt(bitmap, 0, 0, bitmap.width, bitmap.height, x2, y2, Math.floor(bitmap.width * scale), Math.floor(bitmap.height * scale));
     };
 
     Window_ItemList.prototype.maxCols = function() {
-        return ItemWindowSetting.ItemImgCols;
+        return NuunItemListImageManager.itemListImageParams(0)?.ItemImgCols ?? 1;
     };
 
     Window_ItemList.prototype.itemHeight = function() {
-        return ItemWindowSetting.ItemRectHeight > 0 ? ItemWindowSetting.ItemRectHeight : this.defaultItemHeight(); 
+        const height = NuunItemListImageManager.itemListImageParams(0)?.ItemRectHeight ?? 0;
+        return height > 0 ? height : this.defaultItemHeight();
     };
 
     Window_Selectable.prototype.defaultItemHeight = function() {
@@ -366,7 +497,8 @@ Imported.NUUN_ItemListImage = true;
             const rect = this.itemRect(index);
             if (bitmap) {
                 bitmap.addLoadListener(function() {
-                    this.drawItemImg(item, bitmap, index, rect.x, rect.y, rect.width, rect.height);
+                    //スロットデータはもう一度取得
+                    this.drawItemImg(this.itemAt(index), bitmap, index, rect.x, rect.y, rect.width, rect.height);
                 }.bind(this));
             } else {
                 this.drawItemImg(item, null, index, rect.x, rect.y, rect.width, rect.height);
@@ -389,8 +521,12 @@ Imported.NUUN_ItemListImage = true;
 
     Window_ItemList.prototype.drawItemNumber = function(item, x, y, width) {
         if (this.needsNumber()) {
-            this.drawText($gameParty.numItems(item), x, y, width, "right");
+            this.drawText(this.getItemNum(item), x, y, width, "right");
         }
+    };
+
+    Window_ItemList.prototype.getItemNum = function(item) {
+        return Imported.NUUN_Inventory ? NuunInventoryManager.slotData.num : $gameParty.numItems(item);
     };
 
     //ショップ
@@ -402,7 +538,7 @@ Imported.NUUN_ItemListImage = true;
             const rect = this.itemRect(index);
             if (bitmap) {
                 bitmap.addLoadListener(function() {
-                    this.drawItemImg(item, bitmap, index, rect.x, rect.y, rect.width, rect.height);
+                    this.drawItemImg(this.itemAt(index), bitmap, index, rect.x, rect.y, rect.width, rect.height);
                 }.bind(this));
             } else {
                 this.drawItemImg(item, null, index, rect.x, rect.y, rect.width, rect.height);
@@ -413,10 +549,10 @@ Imported.NUUN_ItemListImage = true;
     Window_ShopBuy.prototype.drawItemImg = function(item, bitmap, index, x, y, width, height) {
         const price = this.price(item);
         const padding = this.itemPadding();
+        this.changePaintOpacity(this.isEnabled(item));
         if (bitmap) {
             this.drawItemGraphic(bitmap, x, y, width, height);
         }
-        this.changePaintOpacity(this.isEnabled(item));
         if (this.isItemName()) {
             this.drawItemName(item, x + this.getItemImgNameX(), y + Math.min(this.getItemImgNameY(), height - this.lineHeight() - (padding / 2)), width - padding);
         }
@@ -425,31 +561,32 @@ Imported.NUUN_ItemListImage = true;
     };
 
     Window_ShopBuy.prototype.maxCols = function() {
-        return ShopWindowBuySetting.ItemImgCols;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemImgCols ?? 1;
     };
 
     Window_ShopBuy.prototype.itemHeight = function() {
-        return ShopWindowBuySetting.ItemRectHeight > 0 ? ShopWindowBuySetting.ItemRectHeight : this.defaultItemHeight();
+        const height = NuunItemListImageManager.itemListImageParams(1)?.ItemRectHeight ?? 0;
+        return height > 0 ? height : this.defaultItemHeight();
     };
 
     Window_ShopBuy.prototype.getItemImgNameX = function() {
-        return ShopWindowBuySetting.ItemNameX;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemNameX ?? 0;
     };
 
     Window_ShopBuy.prototype.getItemImgNameY = function() {
-        return ShopWindowBuySetting.ItemNameY;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemNameY ?? 0;
     };
 
     Window_ShopBuy.prototype.getItemImgNumberX = function() {
-        return ShopWindowBuySetting.ItemNumberX;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemNumberX ?? 0;
     };
 
     Window_ShopBuy.prototype.getItemImgNumberY = function() {
-        return ShopWindowBuySetting.ItemNumberY;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemNumberY ?? 0;
     };
 
     Window_ShopBuy.prototype.getItemBitmapX = function() {
-        return ShopWindowBuySetting.ItemBitmapX;
+        return NuunItemListImageManager.itemListImageParams(1)?.ItemBitmapX ?? -1;
     };
 
     Window_ShopBuy.prototype.getItemBitmapY = function() {
@@ -457,31 +594,32 @@ Imported.NUUN_ItemListImage = true;
     };
 
     Window_ShopSell.prototype.itemHeight = function() {
-        return ShopWindowSellSetting.ItemRectHeight > 0 ? ShopWindowSellSetting.ItemRectHeight : this.defaultItemHeight();
+        const height = NuunItemListImageManager.itemListImageParams(2)?.ItemRectHeight ?? 0;
+        return height > 0 ? height : this.defaultItemHeight();
     };
 
     Window_ShopSell.prototype.maxCols = function() {
-        return ShopWindowSellSetting.ItemImgCols;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemImgCols ?? 1;
     };
 
     Window_ShopSell.prototype.getItemImgNameX = function() {
-        return ShopWindowSellSetting.ItemNameX;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemNameX ?? 0;
     };
 
     Window_ShopSell.prototype.getItemImgNameY = function() {
-        return ShopWindowSellSetting.ItemNameY;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemNameY ?? 0;
     };
 
     Window_ShopSell.prototype.getItemImgNumberX = function() {
-        return ShopWindowSellSetting.ItemNumberX;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemNumberX ?? 0;
     };
 
     Window_ShopSell.prototype.getItemImgNumberY = function() {
-        return ShopWindowSellSetting.ItemNumberY;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemNumberY ?? 0;
     };
 
     Window_ShopSell.prototype.getItemBitmapX = function() {
-        return ShopWindowSellSetting.ItemBitmapX;
+        return NuunItemListImageManager.itemListImageParams(2)?.ItemBitmapX ?? -1;
     };
 
     Window_ShopSell.prototype.getItemBitmapY = function() {
@@ -490,31 +628,32 @@ Imported.NUUN_ItemListImage = true;
 
     //装備
     Window_EquipItem.prototype.itemHeight = function() {
-        return EquipWindowSetting.ItemRectHeight > 0 ? EquipWindowSetting.ItemRectHeight : this.defaultItemHeight();
+        const height = NuunItemListImageManager.itemListImageParams(3)?.ItemRectHeight ?? 0;
+        return height > 0 ? height : this.defaultItemHeight();
     };
 
     Window_EquipItem.prototype.maxCols = function() {
-        return EquipWindowSetting.ItemImgCols;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemImgCols ?? 1;
     };
 
     Window_EquipItem.prototype.getItemImgNameX = function() {
-        return EquipWindowSetting.ItemNameX;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemNameX ?? 0;
     };
 
     Window_EquipItem.prototype.getItemImgNameY = function() {
-        return EquipWindowSetting.ItemNameY;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemNameY ?? 0;
     };
 
     Window_EquipItem.prototype.getItemImgNumberX = function() {
-        return EquipWindowSetting.ItemNumberX;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemNumberX ?? 0;
     };
 
     Window_EquipItem.prototype.getItemImgNumberY = function() {
-        return EquipWindowSetting.ItemNumberY;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemNumberY ?? 0;
     };
 
     Window_EquipItem.prototype.getItemBitmapX = function() {
-        return EquipWindowSetting.ItemBitmapX;
+        return NuunItemListImageManager.itemListImageParams(3)?.ItemBitmapX ?? -1;
     };
 
     Window_EquipItem.prototype.getItemBitmapY = function() {
@@ -523,42 +662,37 @@ Imported.NUUN_ItemListImage = true;
 
     //戦闘
     Window_BattleItem.prototype.itemHeight = function() {
-        return BattleWindowSetting.ItemRectHeight > 0 ? BattleWindowSetting.ItemRectHeight : this.defaultItemHeight();
+        const height = NuunItemListImageManager.itemListImageParams(4)?.ItemRectHeight ?? 0;
+        return height > 0 ? height : this.defaultItemHeight();
     };
 
     Window_BattleItem.prototype.maxCols = function() {
-        return BattleWindowSetting.ItemImgCols;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemImgCols ?? 1;
     };
 
     Window_BattleItem.prototype.getItemImgNameX = function() {
-        return BattleWindowSetting.ItemNameX;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemNameX ?? 0;
     };
 
     Window_BattleItem.prototype.getItemImgNameY = function() {
-        return BattleWindowSetting.ItemNameY;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemNameY ?? 0;
     };
 
     Window_BattleItem.prototype.getItemImgNumberX = function() {
-        return BattleWindowSetting.ItemNumberX;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemNumberX ?? 0;
     };
 
     Window_BattleItem.prototype.getItemImgNumberY = function() {
-        return BattleWindowSetting.ItemNumberY;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemNumberY ?? 0;
     };
 
     Window_BattleItem.prototype.getItemBitmapX = function() {
-        return BattleWindowSetting.ItemBitmapX;
+        return NuunItemListImageManager.itemListImageParams(4)?.ItemBitmapX ?? -1;
     };
 
     Window_BattleItem.prototype.getItemBitmapY = function() {
         return 0;
     };
 
-    function _metaCheck(meta) {
-        if (meta.indexOf('[') >= 0) {
-            const log = ($gameSystem.isJapanese() ? "メタタグのパラメータに[]が含まれています。[]を外して記入して下さい。" : "The meta tag parameter contains []. Please remove the [] and enter it.");
-            throw ["ParameterError", log];
-        }
-    }
 
 })();

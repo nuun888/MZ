@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Inventory Slot Management(Free Version)
  * @author NUUN
- * @version 1.0.1
+ * @version 1.0.2
  * 
  * @help
  * Adds a slot-based inventory management system.
@@ -37,6 +37,7 @@
  * 
  * <CannotDiscardItem> Prevents the specified item, weapon, or armor from being discarded.
  * 
+ * <NoLostItem> Prevents the item from being registered as a lost item when it cannot be obtained due to inventory limits.
  * 
  * Controls
  * Item List Screen (Menu)
@@ -67,6 +68,11 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 11/30/2026 Ver.1.0.2
+ * Added a feature to specify items, weapons, and armor that will not be registered as lost items.
+ * Fixed an issue where items were not displayed during battle tests.
+ * Fixed an issue where an infinite loop occurred when the maximum quantity per slot was set to 0.
+ * Fixed equipment sealing processing.
  * 11/29/2026 Ver.1.0.1
  * Removed unnecessary processing.
  * Corrected the acquisition check switch description in the Check Item Acquisition command.
@@ -135,6 +141,7 @@
  * @text Maximum Items Per Slot
  * @desc Sets the maximum quantity of items that can be stored in a single slot.
  * @type number
+ * @min 1
  * @default 99
  * 
  * @param ItemMaxNum
@@ -316,7 +323,7 @@
  * @target MZ
  * @plugindesc インベントリスロット管理（無料版）
  * @author NUUN
- * @version 1.0.1
+ * @version 1.0.2
  * 
  * @help
  * インベントリにスロット管理機能を追加します。
@@ -342,6 +349,8 @@
  * [num]:最大所持数
  * 
  * <CannotDiscardItem> 指定したアイテム、武器、防具を破棄できないようにします。
+ * 
+ * <NoLostItem> 所持上限を超えて入手できなかった場合に、紛失アイテムとして登録しません。
  * 
  * 
  * アイテム一覧画面（メニュー）
@@ -369,6 +378,11 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/11/30 Ver.1.0.
+ * 紛失物アイテムとして登録しないアイテム、武器、防具を設定できる機能を追加。
+ * バトルテスト時にアイテムが表示されなくなる問題を修正。
+ * 1スロットの最大所持数が0に設定されている場合に無限ループが発生する問題を修正。
+ * 装備封印時の処理を修正。
  * 2026/11/29 Ver.1.0.1
  * 不要な処理を削除。
  * アイテム入手可能判定の入手判定スイッチの説明を修正。
@@ -439,6 +453,7 @@
  * @text 1スロットの最大所持数
  * @desc 1スロットに格納できるアイテムの最大所持数を設定します。
  * @type number
+ * @min 1
  * @default 99
  * 
  * @param ItemMaxNum
@@ -900,7 +915,7 @@ Imported.NUUN_Inventory = true;
 
         getSlotItemData(item, slot = this.getSlot(item)) {
             const slotData = NuunInventoryManager.slotData;
-            if (!slotData || this.itemType(item) !== slotData.type || item.id !== slotData.itemId) {
+            if (!slotData || !slot.includes(slotData) || this.itemType(item) !== slotData.type || item.id !== slotData.itemId) {
                 return slot[this.getSlotItemLastIndex(item)];
             }
             return slotData;
@@ -1101,7 +1116,6 @@ Imported.NUUN_Inventory = true;
                 return "";
             }
         }
-        
 
     };
 
@@ -1210,27 +1224,44 @@ Imported.NUUN_Inventory = true;
 
     const _Game_Actor_changeEquip = Game_Actor.prototype.changeEquip;
     Game_Actor.prototype.changeEquip = function(slotId, item) {
-        //装備の入れ替え時は強制
+        // 装備交換時は一時的に最大スロット数を1つ増やす
         NuunInventoryManager.equipSwap = !!item;
-        const uniqueObject = this._equips[slotId]?.getUniqueObject();
-        NuunInventoryManager.setEquipUniqueData(uniqueObject);
-        _Game_Actor_changeEquip.apply(this, arguments);
-        NuunInventoryManager.equipSwap = false;
-        NuunInventoryManager.setEquipUniqueData(null);       
+        NuunInventoryManager.setEquipUniqueData(this._equips[slotId]?.getUniqueObject());
+        try {
+            _Game_Actor_changeEquip.apply(this, arguments);
+        } finally {
+            NuunInventoryManager.equipSwap = false;
+            NuunInventoryManager.setEquipUniqueData(null);
+        }
     };
 
     const _Game_Actor_tradeItemWithParty = Game_Actor.prototype.tradeItemWithParty;
     Game_Actor.prototype.tradeItemWithParty = function(newItem, oldItem) {
-        if (!NuunInventoryManager.checkEquipSeal && this.isItemSlotSealed(newItem, oldItem)) return false;
+        if (NuunInventoryManager.checkEquipSeal) {
+            NuunInventoryManager.setEquipUniqueData(this.getReleaseEquipUniqueData(oldItem));
+        } else if (this.isItemSlotSealed(newItem, oldItem)) {
+            return false;
+        }
         return _Game_Actor_tradeItemWithParty.apply(this, arguments);
     };
 
-    Game_Actor.prototype.sealTradeItemWithParty = function(newItem, oldItem, index) {
-        const uniqueObject = this._equips[index]?.getUniqueObject();
-        NuunInventoryManager.setEquipUniqueData(uniqueObject);
+    const _Game_Actor_releaseUnequippableItems = Game_Actor.prototype.releaseUnequippableItems;
+    Game_Actor.prototype.releaseUnequippableItems = function(forcing) {
+        NuunInventoryManager.equipSwap = false;
         NuunInventoryManager.checkEquipSeal = true;
-        this.tradeItemWithParty(newItem, oldItem);
-        NuunInventoryManager.checkEquipSeal = false;
+        try {
+            _Game_Actor_releaseUnequippableItems.apply(this, arguments);
+        } finally {
+            NuunInventoryManager.checkEquipSeal = false;
+            NuunInventoryManager.setEquipUniqueData(null);
+        }
+    };
+
+    Game_Actor.prototype.getReleaseEquipUniqueData = function(item) {
+        if (!item) return null;
+        const slots = this.equipSlots();
+        const equip = this._equips.find((equip, i) => equip.object() === item && (!this.canEquip(item) || item.etypeId !== slots[i]));
+        return equip?.getUniqueObject() ?? null;
     };
 
     Game_Actor.prototype.isItemSlotSealed = function(newItem, oldItem) {
@@ -1252,29 +1283,6 @@ Imported.NUUN_Inventory = true;
         }
         const remainingSlot = $gameParty.getMaxSlotNum() - $gameParty.getSlotNum();
         return num > remainingSlot;
-    };
-
-    Game_Actor.prototype.releaseUnequippableItems = function(forcing) {//再定義
-        NuunInventoryManager.equipSwap = false;
-        for (;;) {
-            const slots = this.equipSlots();
-            const equips = this.equips();
-            let changed = false;
-            for (let i = 0; i < equips.length; i++) {
-                const item = equips[i];
-                if (item && (!this.canEquip(item) || item.etypeId !== slots[i])) {
-                    if (!forcing) {
-                        this.sealTradeItemWithParty(null, item, i);
-                    }
-                    this._equips[i].setObject(null);
-                    changed = true;
-                }
-            }
-            NuunInventoryManager.setEquipUniqueData(null);
-            if (!changed) {
-                break;
-            }
-        }
     };
 
 
@@ -1322,8 +1330,19 @@ Imported.NUUN_Inventory = true;
         return this._inventory.inventoryArmors().map(item => $dataArmors[item.itemId]);
     };
 
+    const _Game_Party_setupBattleTestItems = Game_Party.prototype.setupBattleTestItems;
+    Game_Party.prototype.setupBattleTestItems = function() {
+        NuunInventoryManager.isTestSetItem = true;
+        try {
+            _Game_Party_setupBattleTestItems.apply(this, arguments);
+        } finally {
+            NuunInventoryManager.isTestSetItem = false;
+        }
+    };
+
     Game_Party.prototype.maxItems = function(item) {
-        return item.meta.MaxItems ? Number(NuunInventoryManager.getMetaCode(item, "MaxItems")) : NuunInventoryManager.inventoryParams(2);
+        const max = item.meta.MaxItems ? Number(NuunInventoryManager.getMetaCode(item, "MaxItems")) : NuunInventoryManager.inventoryParams(2);
+        return NuunInventoryManager.isTestSetItem ? Math.min(max, this.maxSlotItems(item)) : max;
     };
 
     Game_Party.prototype.getAllSlot = function() {
@@ -1341,7 +1360,7 @@ Imported.NUUN_Inventory = true;
     Game_Party.prototype.maxSlotItems = function(item) {
         if ($dataItems[item.id] !== item) return 1;
         if (item.meta.ItemUseCount) return 1;//使用回数がある場合は固有
-        return item.meta.MaxSlotItems ? Number(NuunInventoryManager.getMetaCode(item, "MaxSlotItems")) : NuunInventoryManager.inventoryParams(1);
+        return item.meta.MaxSlotItems ? Math.max(1, Number(NuunInventoryManager.getMetaCode(item, "MaxSlotItems"))) : NuunInventoryManager.inventoryParams(1);
     };
 
     Game_Party.prototype.setAdditionMaxSlotNum = function(num) {
@@ -1379,25 +1398,26 @@ Imported.NUUN_Inventory = true;
 
     Game_Party.prototype.addLostItem = function(item, type, slotData, amount, mode) {//固有アイテム以外はまとめて管理
         if (!item) return;
-        if (!this._lostItem) {
-            this._lostItem = [];
-        }
-        const lostItem = this.findLostItem(item, type);
-        if (!!lostItem) {
-            lostItem.num = (lostItem.num || 0) + amount;
-        } else {
-            const isUnique = this.isUniqueItem(item);
-            const maxCount = isUnique ? amount : 1;
-            const num = isUnique ? 1 : amount;
-            for (let i = 0; i < maxCount; i++) {
-                const data = {};
-                data.id = item.id;
-                data.object = isUnique ? slotData || this.setSlotItemdata(item, i) : null;
-                data.type = type;
-                data.num = num;
-                this._lostItem.push(data);
+        if (!item.meta.NoLostItem) {
+            if (!this._lostItem) {
+                this._lostItem = [];
             }
-            
+            const lostItem = this.findLostItem(item, type);
+            if (!!lostItem) {
+                lostItem.num = (lostItem.num || 0) + amount;
+            } else {
+                const isUnique = this.isUniqueItem(item);
+                const maxCount = isUnique ? amount : 1;
+                const num = isUnique ? 1 : amount;
+                for (let i = 0; i < maxCount; i++) {
+                    const data = {};
+                    data.id = item.id;
+                    data.object = isUnique ? slotData || this.setSlotItemdata(item, i) : null;
+                    data.type = type;
+                    data.num = num;
+                    this._lostItem.push(data);
+                }
+            }
         }
         if (mode) {
             this.syncItemCountWithSlots(item);
@@ -1572,25 +1592,23 @@ Imported.NUUN_Inventory = true;
         return data;
     };
 
-    const _Window_ItemList_needsNumber = Window_ItemList.prototype.needsNumber;
-    Window_ItemList.prototype.needsNumber = function() {
+    Window_ItemList.prototype.drawItemNumber = function(item, x, y, width) {
         const slotData = NuunInventoryManager.slotData;
-        if (slotData && (slotData.type !== "item" || slotData.maxSlotNum === 1)) return false;
-        return _Window_ItemList_needsNumber.apply(this, arguments);
+        if (this.needsSlotItemNumber(item, slotData)) {
+            this.drawText(NuunInventoryManager.inventoryParams(4), x, y, width - this.numberWidth(), "right");
+            this.drawText(slotData.num, x, y, width, "right");
+        }
     };
 
-    Window_ItemList.prototype.drawItemNumber = function(item, x, y, width) {
-        if (this.needsNumber()) {
-            this.drawText(NuunInventoryManager.inventoryParams(4), x, y, width - this.numberWidth(), "right");
-            this.drawText(NuunInventoryManager.slotData.num, x, y, width, "right");
-        }
+    Window_ItemList.prototype.needsSlotItemNumber = function(item, slotData) {
+        if (!slotData || slotData.type !== "item" || slotData.maxSlotNum === 1) return false;
+        return this.needsNumber();
     };
 
     Window_ItemList.prototype.numberWidth = function() {//再定義
         return this.textWidth(NuunInventoryManager.inventoryParams(3));
     };
 
-    const _Window_Selectable_processHandling = Window_Selectable.prototype.processHandling;
     Window_ItemList.prototype.processHandling = function() {
         if (this.isOpenAndActive()) {
             const symbol = NuunInventoryManager.inventoryParams(12);

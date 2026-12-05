@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Inventory Slot Management(Free Version)
  * @author NUUN
- * @version 1.0.2
+ * @version 1.0.3
  * 
  * @help
  * Adds a slot-based inventory management system.
@@ -49,14 +49,16 @@
  * When a key symbol name is specified:
  * Press the key assigned in the Item Discard Key setting or hold
  * the left mouse button to discard an item.
+ * If the discard key is disabled, items cannot be discarded using the keyboard.
  * 
  * Gamepad Controls
- * When the key symbol name is left blank or the gamepad button code is invalid:
+ * When the key symbol name is left blank:
  * Hold the OK button to discard an item.
  * 
- * When a key symbol name is specified and the gamepad button code is valid:
+ * When a key symbol name is specified:
  * Press the button assigned in the Item Discard Gamepad Button setting
  * to discard an item.
+ * If the gamepad button code is invalid, items cannot be discarded using the gamepad.
  * However, if the assigned button conflicts with an existing button mapping,
  * the discard operation will automatically switch to the Y button (top button).
  * 
@@ -68,6 +70,9 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/5/2026 Ver.1.0.3
+ * Fixed an issue where long-press detection was performed even when the item discard key was enabled.
+ * Changed the behavior so that when the item discard symbol is enabled, items cannot be discarded using the keyboard or gamepad if the corresponding key or button is disabled.
  * 11/30/2026 Ver.1.0.2
  * Added a feature to specify items, weapons, and armor that will not be registered as lost items.
  * Fixed an issue where items were not displayed during battle tests.
@@ -323,7 +328,7 @@
  * @target MZ
  * @plugindesc インベントリスロット管理（無料版）
  * @author NUUN
- * @version 1.0.2
+ * @version 1.0.3
  * 
  * @help
  * インベントリにスロット管理機能を追加します。
@@ -361,13 +366,15 @@
  * 
  * キーシンボル名が入力されている場合
  * アイテム破棄キーで設定したキーを押すか、マウスの左クリック長押しでアイテムを捨てます。
+ * アイテム破棄キーが無効の場合は、キーボードでアイテムを捨てることはできません。
  * 
  * ゲームパッド操作
- * キーシンボル名が未入力、またはゲームパッドのボタンコードが無効の場合
+ * キーシンボル名が未入力の場合
  * 決定ボタンの長押しでアイテムを捨てます。
  * 
- * キーシンボル名が入力されており、ゲームパッドのボタンコードが有効の場合
+ * キーシンボル名が入力されている場合
  * アイテム破棄ゲームパッドボタンで設定したボタンを押してアイテムを捨てます。
+ * ゲームパッドのボタンコードが無効の場合は、ゲームパッドでアイテムを捨てることはできません。
  * ただし、設定したボタンが既存のキー割り当てと重複している場合は、Yボタン（上ボタン）でアイテムを捨てる操作に切り替わります。
  * 
  * 利用規約
@@ -378,7 +385,10 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
- * 2026/11/30 Ver.1.0.
+ * 2026/12/5 Ver.1.0.3
+ * アイテム破棄キーが有効な場合でもキーの長押し判定が行われる問題を修正。
+ * アイテム破棄シンボルが有効でキー、ボタンそれぞれが無効の場合は実行しないように仕様変更。
+ * 2026/11/30 Ver.1.0.2
  * 紛失物アイテムとして登録しないアイテム、武器、防具を設定できる機能を追加。
  * バトルテスト時にアイテムが表示されなくなる問題を修正。
  * 1スロットの最大所持数が0に設定されている場合に無限ループが発生する問題を修正。
@@ -1612,17 +1622,19 @@ Imported.NUUN_Inventory = true;
     Window_ItemList.prototype.processHandling = function() {
         if (this.isOpenAndActive()) {
             const symbol = NuunInventoryManager.inventoryParams(12);
-            if (!!symbol && this.isHandled(symbol) && (Input.isTriggered(symbol) || Input.isGamePadDiscardTriggered())) {
-                this.discardHandler(symbol);
-                return;
-            } else {
-                if (this.isHandled("discard") && this.isOkEnabled() && this.isOkPressedTriggered()) {
+            if (!this._longPressedTriggered && !!symbol && this.isHandled(symbol)) {
+                if (Input.isTriggered(symbol) || Input.isGamePadDiscardTriggered()) {
+                    this.discardHandler(symbol);
+                    return;
+                }
+            } else if (!!this._longPressedTriggered || !symbol) {
+                if (this.isHandled(symbol || "discard") && this.isOkEnabled() && this.isOkPressedTriggered()) {
                     if (!this._longPressedTriggered) {
                         this._longPressedTriggered = this.isOkTriggered();
                     }
                     if (this.isDiscardTriggered()) {
                         this._longPressedTriggered = false;
-                        this.discardHandler("discard");
+                        this.discardHandler(symbol || "discard");
                         return;
                     }
                     return;

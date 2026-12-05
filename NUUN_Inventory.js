@@ -71,6 +71,7 @@
  * 
  * Log
  * 12/5/2026 Ver.1.0.3
+ * Fixed an issue where the SE was not played when discarding items.
  * Fixed an issue where long-press detection was performed even when the item discard key was enabled.
  * Changed the behavior so that when the item discard symbol is enabled, items cannot be discarded using the keyboard or gamepad if the corresponding key or button is disabled.
  * 11/30/2026 Ver.1.0.2
@@ -386,6 +387,7 @@
  * 
  * 更新履歴
  * 2026/12/5 Ver.1.0.3
+ * アイテム破棄時のSEが再生されない問題を修正。
  * アイテム破棄キーが有効な場合でもキーの長押し判定が行われる問題を修正。
  * アイテム破棄シンボルが有効でキー、ボタンそれぞれが無効の場合は実行しないように仕様変更。
  * 2026/11/30 Ver.1.0.2
@@ -1566,12 +1568,19 @@ Imported.NUUN_Inventory = true;
         const discardNum = this._discardItemWindow.number();
         if (discardNum === 0) return;
         $gameParty.loseItem(this._itemWindow.item(), discardNum);
+        this.playDiscardSe();
     };
 
     const _Scene_Item_useItem = Scene_Item.prototype.useItem;
     Scene_Item.prototype.useItem = function() {
         _Scene_Item_useItem.apply(this, arguments);
         this._inventoryInfoWindow?.refresh();
+    };
+
+    Scene_Item.prototype.playDiscardSe = function() {
+        const se = NuunInventoryManager.inventoryParams(8);
+        if (!se || !se.name) return;
+        AudioManager.playSe(se);
     };
 
 
@@ -1651,15 +1660,8 @@ Imported.NUUN_Inventory = true;
     Window_ItemList.prototype.discardHandler = function(symbol) {
         this.updateInputData();
         this.callHandler(symbol);
-        this.playDiscardSe();
+        this.playOkSound();
     };
-
-    Window_ItemList.prototype.playDiscardSe = function() {
-        const se = NuunInventoryManager.inventoryParams(8);
-        if (!se || !se.name) return;
-        AudioManager.playSe(se);
-    };
-
 
     Window_ItemList.prototype.processTouch = function() {
         if (this.isHandled(NuunInventoryManager.inventoryParams(12) || "discard") && this.isOpenAndActive()) {

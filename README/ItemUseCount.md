@@ -1,5 +1,5 @@
 # [アイテム使用回数](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_ItemUseCount.js)
-# Ver.1.1.1
+# Ver.1.1.2
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_ItemUseCount.js)
 
 ## 概要
@@ -21,6 +21,9 @@
 この場合、消耗率が100%以上に設定されていても、使用回数の効果は正常に適用されます。  
 
 ## 更新履歴
+2026/12/8 Ver.1.1.2  
+プラグインコマンドから使用時でインベントリスロット管理プラグインでの使用回数が正常に処理されない問題を修正。  
+使用回数に応じた売却額の減額計算で誤差が生じる問題を修正。  
 2026/11/28 Ver.1.1.1  
 インベントリスロット管理プラグインの対応。  
 2026/11/15 Ver.1.1.0  

@@ -26,6 +26,8 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/8/2026 Ver.1.1.2
+ * Modified the processing.
  * 10/17/2026 Ver.1.1.1
  * Minor fixes.
  * 9/29/2026 Ver.1.1.0
@@ -59,7 +61,6 @@
  * @desc Specify the discount rate when you have it. (Integer) 50 means 50% OFF
  * @text Discount rate
  * @type number
- * @min -9999
  * @default 20
  * 
  */
@@ -67,7 +68,7 @@
  * @target MZ
  * @plugindesc 所持中割引率適用アイテム
  * @author NUUN
- * @version 1.1.1
+ * @version 1.1.2
  * 
  * @help
  * 所持しているだけでアイテムを購入するときに割引が適用されるアイテムを制作できます。
@@ -85,6 +86,8 @@
  * <NoBuyDiscount> 割引対象外にします。
  * 
  * 更新履歴
+ * 2026/12/8 Ver.1.1.2
+ * 処理の修正。
  * 2026/10/18 Ver.1.1.1
  * 微細な修正。
  * 2026/9/29 Ver.1.1.0
@@ -118,7 +121,6 @@
  * @desc 所持している時の割引率を指定します。(整数) 50なら50%OFF
  * @text 割引率
  * @type number
- * @min -9999
  * @default 20
  * 
  */
@@ -261,9 +263,18 @@ Imported.NUUN_BuyDiscountRate = true;
         }, 0);
     };
 
-    const _Window_ShopBuy_price = Window_ShopBuy.prototype.price;
-    Window_ShopBuy.prototype.price = function(item) {
-        return Math.floor(_Window_ShopBuy_price.apply(this, arguments) * this.itemDiscountMultiplier(item));
+    const _Window_ShopBuy_makeItemList = Window_ShopBuy.prototype.makeItemList;
+    Window_ShopBuy.prototype.makeItemList = function() {
+        _Window_ShopBuy_makeItemList.apply(this, arguments);
+        this.itemDiscountMultiplierPriceList();
+    };
+
+    Window_ShopBuy.prototype.itemDiscountMultiplierPriceList = function() {
+        for (let i = 0; i < this._data.length; i++) {
+            const item = this._data[i];
+            const price = Math.floor(this._price[i] * this.itemDiscountMultiplier(item));
+            this._price[i] = price;
+        }
     };
 
     Window_ShopBuy.prototype.itemDiscountMultiplier = function(item) {

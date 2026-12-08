@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc  Item Use Count
  * @author NUUN
- * @version 1.1.1
+ * @version 1.1.2
  * 
  * 
  * @help
@@ -41,13 +41,16 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/8/2026 Ver.1.1.2
+ * Fixed an issue where item use counts were not processed correctly when using plugin commands in conjunction with the Inventory Slot Management plugin.
+ * Fixed an issue where rounding errors occurred when calculating the selling price reduction based on the remaining use count.
  * 11/28/2026 Ver.1.1.1
  * Added compatibility with the Inventory Slot Management plugin.
  * 11/15/2026 Ver.1.1.0
  * Revised the internal processing.
  * 5/2/2021 Ver.1.0.2
  * Fixed an error that occurred when unequipping equipment.
- * 12/31/2021 Ver.1.0.1
+ * 12/31/2020 Ver.1.0.1
  * Added an option to hide the use count in the item list.
  * 12/24/2020 Ver.1.0.0
  * First edition.
@@ -67,7 +70,7 @@
  * @target MZ
  * @plugindesc  アイテム使用回数
  * @author NUUN
- * @version 1.1.1
+ * @version 1.1.2
  * 
  * 
  * @help
@@ -99,6 +102,9 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/8 Ver.1.1.2
+ * プラグインコマンドから使用時でインベントリスロット管理プラグインでの使用回数が正常に処理されない問題を修正。
+ * 使用回数に応じた売却額の減額計算で誤差が生じる問題を修正。
  * 2026/11/28 Ver.1.1.1
  * インベントリスロット管理プラグインの対応。
  * 2026/11/15 Ver.1.1.0
@@ -280,7 +286,7 @@ Imported.NUUN_ItemUseCount = true;
 
     Game_Party.prototype.getUseItemCount = function(item) {
         this.initUseItemCount(item);
-        return Imported.NUUN_Inventory ? NuunInventoryManager.slotData.getUseItemCount() : this._useItemCount[item.id] || 0;
+        return Imported.NUUN_Inventory && NuunInventoryManager.slotData ? NuunInventoryManager.slotData.getUseItemCount() : this._useItemCount[item.id] || 0;
     };
 
     const _Game_Party_consumeItem = Game_Party.prototype.consumeItem;
@@ -319,6 +325,9 @@ Imported.NUUN_ItemUseCount = true;
     Game_Party.prototype.eventUseCountItem = function(id) {
         const item = $dataItems[id];
         if (!!item && this.numItems(item) > 0) {
+            if (Imported.NUUN_Inventory) {
+                NuunInventoryManager.slotData = this.getAllSlot().find(slot => slot.type === "item" && slot.itemId === id) || null;
+            }
             this.consumeItem(item);
         }
     };
@@ -340,7 +349,7 @@ Imported.NUUN_ItemUseCount = true;
     Scene_Shop.prototype.depreciation = function(price, count) {
         const max = Number(NuunItemUseCountManager.getMetaCode(this._item, "ItemUseCount") || 0);
         if (max > 0) {
-            return price - Math.floor(count / max * price);
+            return price - Math.floor(price * count / max);
         }
         return 0;
     };

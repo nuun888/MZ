@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Inventory Slot Management(Free Version)
  * @author NUUN
- * @version 1.0.4
+ * @version 1.0.5
  * 
  * @help
  * Adds a slot-based inventory management system.
@@ -70,6 +70,8 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/8/2026 Ver.1.0.5
+ * Fixed an issue where unique item data was not correctly referenced when selling items in the shop.
  * 12/7/2026 Ver.1.0.4
  * Fixed an issue where unique item data was not properly registered when changing equipment.
  * Changed item discarding so that only unique items are limited to one item at a time.
@@ -333,7 +335,7 @@
  * @target MZ
  * @plugindesc インベントリスロット管理（無料版）
  * @author NUUN
- * @version 1.0.4
+ * @version 1.0.5
  * 
  * @help
  * インベントリにスロット管理機能を追加します。
@@ -390,6 +392,8 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/8 Ver.1.0.5
+ * ショップ画面の売却で固有データが正しく参照されない問題を修正。
  * 2026/12/7 Ver.1.0.4
  * 装備交換時に固有データが正常に登録されない問題を修正。
  * アイテム破棄で捨てられる数を固有アイテムのみ１つまでに修正。
@@ -1102,7 +1106,7 @@ Imported.NUUN_Inventory = true;
             const remainingSlot = Math.max(0, maxSlot - maxSlotNum);
             const remainingAmount = slot.reduce((r, container) => {
                 if (container.itemId !== item.id) return r;
-                return r + Math.max(0, container.getSlotMaxNum() - container.num);
+                return r + Math.max(0, slotMax - container.num);
             }, 0);
             const remainingItems = Math.max(0, $gameParty.maxItems(item) - $gameParty.numItems(item));
             const maxAmount = Math.min(((remainingSlot * slotMax) || 0) + remainingAmount, remainingItems);
@@ -1118,7 +1122,7 @@ Imported.NUUN_Inventory = true;
             const remainingSlot = Math.max(0, maxSlot - maxSlotNum);
             const remainingAmount = slot.reduce((r, container) => {
                 if (container.itemId !== item.id) return r;
-                return r + Math.max(0, container.getSlotMaxNum() - container.num);
+                return r + Math.max(0, slotMax - container.num);
             }, 0);
             const remainingItems = Math.max(0, $gameParty.maxItems(item) - $gameParty.numItems(item));
             const maxAmount = Math.min(((remainingSlot * slotMax) || 0) + remainingAmount, remainingItems);
@@ -1942,6 +1946,13 @@ Imported.NUUN_Inventory = true;
         return $gameParty.getItemSlotAvailableAmount(this._item, max);
     };
 
+
+    const _Window_ShopBuy_initialize = Window_ShopBuy.prototype.initialize;
+    Window_ShopBuy.prototype.initialize = function(rect) {
+        _Window_ShopBuy_initialize.apply(this, arguments);
+        this._slotItem = null;
+    };
+
     const _Window_ShopBuy_makeItemList = Window_ShopBuy.prototype.makeItemList;
     Window_ShopBuy.prototype.makeItemList = function() {
         _Window_ShopBuy_makeItemList.apply(this, arguments);
@@ -1954,8 +1965,17 @@ Imported.NUUN_Inventory = true;
         if (!this._slotData) {
             this.setSlotItemdata();
         }
+        this._slotItem = this._slotData?.[index] || null;
         NuunInventoryManager.slotData = this._slotData[index];
         return data;
+    };
+
+    Window_ShopBuy.prototype.slotItem = function() {
+        return this.slotItemAt(this.index());
+    };
+
+    Window_ShopBuy.prototype.slotItemAt = function(index) {
+        return this._slotData && index >= 0 ? this._slotData[index] : null;
     };
 
     Window_ShopBuy.prototype.setSlotItemdata = function() {
@@ -1966,9 +1986,19 @@ Imported.NUUN_Inventory = true;
         }
     };
 
+    const _Window_ShopBuy_isCurrentItemEnabled = Window_ShopBuy.prototype.isCurrentItemEnabled;
+    Window_ShopBuy.prototype.isCurrentItemEnabled = function() {
+        this._slotItem = this._slotData?.[this.index()] || null;
+        return _Window_ShopBuy_isCurrentItemEnabled.apply(this, arguments);
+    };
+
     const _Window_ShopBuy_isEnabled = Window_ShopBuy.prototype.isEnabled;
         Window_ShopBuy.prototype.isEnabled = function(item) {
         return _Window_ShopBuy_isEnabled.apply(this, arguments) && $gameParty.getItemSlotAvailableAmount(item, 1) > 0;
+    };
+
+    Window_ShopBuy.prototype.price = function(item) {//再定義
+        return this._price[this._slotData.indexOf(this._slotItem)] || 0;
     };
 
     
@@ -1988,7 +2018,7 @@ Imported.NUUN_Inventory = true;
     Window_ShopNumber.prototype.depreciation = function(item, price, count) {
         const max = Number(NuunItemUseCountManager.getMetaCode(item, "ItemUseCount") || 0);
         if (max > 0) {
-            return price - (price - Math.floor(count / max * price));
+            return Math.floor(price * count / max);
         }
         return price;
     };

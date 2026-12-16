@@ -45,7 +45,6 @@
  * Log
  * 12/17/2026 Ver.1.3.0
  * Changed the specification to allow the plugin to run without NUUN_Base.
- * Added the ability to specify map IDs using variables.
  * Fixed an issue where event coordinates and event IDs were repeatedly incremented when transferring within the same map.
  * Fixed an issue where map data was not reloaded correctly when the combined map configuration changed.
  * Fixed an issue where coordinates were not adjusted correctly when the number of horizontal and vertical maps differed.
@@ -201,13 +200,14 @@
  * 更新履歴
  * 2026/12/17 Ver.1.3.0
  * NUUN_Baseなしで実行できるように仕様を変更。
- * マップを変数で指定できる機能を追加。
  * 同一マップ内での場所移動時に、イベントの座標及びイベントIDが累積して加算される問題を修正。
  * 結合マップの構成が変更された際に、マップデータが正常に再読み込みされない問題を修正。
  * 横と縦の結合マップ数が異なる場合に、座標が正常に補正されない問題を修正。
  * 元マップIDに0を指定した場合に、結合後のイベントIDでイベントを取得できない問題を修正。
  * 乗り物の座標補正処理の不具合を修正。
  * 内部処理の見直し及び最適化。
+ * 2025/2/26 Ver.1.2.0
+ * マップを変数で指定できる機能を追加。
  * 2023/2/8 Ver.1.1.6
  * テンプレートイベントプラグインと競合を起こす問題を修正。
  * 2022/11/12 Ver.1.1.5

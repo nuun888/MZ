@@ -2,17 +2,13 @@
  * NUUN_DamagePopUpImg.js
  * 
  * Copyright (C) 2021 NUUN
- * This software is released under the MIT License.
- * http://opensource.org/licenses/mit-license.php
  * -------------------------------------------------------------------------------------
  */ 
 /*:
  * @target MZ
  * @plugindesc Damage popup image
  * @author NUUN
- * @version 1.1.3
- * @base NUUN_Base
- * @orderAfter NUUN_Base
+ * @version 1.2.0
  * @orderBefore NUUN_DamagePopUpSimulDisplay
  *            
  * @help
@@ -20,13 +16,20 @@
  * The material standard must be a height that is divisible by the number set for the vertical divisions. There is no specification for the width.
  * If adding a TP popup (for damage, recovery), set the vertical divisions to 7.
  * Image index numbers start at 0 from the top.
- * Note that in order to use the Maker MV damage popup image "Damage.png", you must be a registered user of Maker MV.
+ * You must own RPG Maker MV to use its damage popup image "Damage.png".
  * 
  * 
  * Terms of Use
- * This plugin is distributed under the MIT license.
+ * Credit: Optional
+ * Commercial use: Possible
+ * Modifications: Possible
+ * Redistribution: Possible
+ * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, or authorized retailers.
  * 
  * log
+ * 12/18/2026 Ver.1.2.0
+ * Changed the specifications so that the plugin can run without NUUN_Base.
+ * Added the ability to specify the damage popup image using a variable.
  * 4/9/2026 Ver.1.1.3
  * Fixed an issue where the number of vertical divisions was fixed at 5.
  * 5/24/2025 Ver.1.1.2
@@ -61,7 +64,7 @@
  * @min 0
  * 
  * @param HPRecoveryBaseRow
- * @desc HP Damage Popup Image Index
+ * @desc HP Recovery Popup Image Index
  * @text HP Recovery Image Index
  * @type number
  * @default 1
@@ -102,14 +105,18 @@
  * @default 4
  * @min 0
  * 
+ * @param PopUpDamageImgVariable
+ * @text Damage image variable
+ * @desc Variable for the damage image list number. If unset (0), uses the first image.
+ * @type variable
+ * @default 0
+ * 
  */
 /*:ja
  * @target MZ
  * @plugindesc ダメージポップアップ画像化
  * @author NUUN
- * @version 1.1.3
- * @base NUUN_Base
- * @orderAfter NUUN_Base
+ * @version 1.2.0
  * @orderBefore NUUN_DamagePopUpSimulDisplay
  *            
  * @help
@@ -117,13 +124,20 @@
  * 素材規格は縦分割数で設定した数値で割り切れる高さにしてください。横幅は指定はありません。
  * TP用のポップアップ（ダメージ用、回復用）を追加する場合は縦分割数を7にしてください。
  * 画像のインデックス番号は一番上から0で始まります。
- * なおツクールMVのダメージポップアップ画像「Damage.png」を使用するにはのツクールMVのユーザ登録が必要です。
+ * なおツクールMVのダメージポップアップ画像「Damage.png」を使用するにはのツクールMVが必要です。
  * 
  * 
  * 利用規約
- * このプラグインはMITライセンスで配布しています。
+ * クレジット表記：任意
+ * 商業利用：可能
+ * 改変：可能
+ * 再配布：可能
+ * https://github.com/nuun888/MZ、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/18 Ver 1.2.0
+ * NUUN_Baseなしで実行できるように仕様を変更。
+ * ダメージポップアップに使用する画像を変数で指定できる機能を追加。
  * 2026/4/9 Ver 1.1.3
  * 縦分割数が5で固定されていた問題を修正。
  * 2025/5/24 Ver 1.1.2
@@ -199,37 +213,170 @@
  * @default 4
  * @min 0
  * 
+ * @param PopUpDamageImgVariable
+ * @text ダメージ画像指定変数
+ * @desc 使用するダメージ画像のリスト番号を指定する変数を設定します。未指定(0)の場合はリストの1番目の画像を使用します。
+ * @type variable
+ * @default 0
+ * 
  */
 
 var Imported = Imported || {};
 Imported.NUUN_DamagePopUpImg = true;
 
 (() => {
-    const parameters = PluginManager.parameters('NUUN_DamagePopUpImg');
-    const PopUpDamageImg = (NUUN_Base_Ver >= 113 ? (DataManager.nuun_structureData(parameters['PopUpDamageImg'])) : null) || [];
-    const BitmapBaseRows = Number(parameters['BitmapBaseRows'] || 5);
-    const HPDamageBaseRow = Number(parameters['HPDamageBaseRow'] || 0);
-    const HPRecoveryBaseRow = Number(parameters['HPRecoveryBaseRow'] || 1);
-    const MPDamageBaseRow = Number(parameters['MPDamageBaseRow'] || 2);
-    const MPRecoveryBaseRow = Number(parameters['MPRecoveryBaseRow'] || 3);
-    const TPDamageBaseRow = Number(parameters['TPDamageBaseRow'] || 0);
-    const TPRecoveryBaseRow = Number(parameters['TPRecoveryBaseRow'] || 1);
-    const MissBaseRow = Number(parameters['MissBaseRow'] || 4);
+    class Nuun_PluginParams_DamagePopUpImg {
+        static getPluginParams(text) {//document.currentScript
+            try {
+                const name = String(Utils.extractFileName(text.src).split('.').shift());
+                const params = PluginManager.parameters(name);
+                if (params) {
+                    const pluginParam = new Nuun_PluginParamData(params);
+                    pluginParam.setPluginName(name);
+                    return pluginParam.getParameters();
+                }
+                return {pluginName: name};
+            } catch (error) {
+                const log = "Please update the core script to version 1.3.2 or later.";
+                throw ["ParameterError", log];
+            }
+        }
+    };
+
+    window.Nuun_PluginParams_DamagePopUpImg = Nuun_PluginParams_DamagePopUpImg;
+
+    class Nuun_PluginParamData {
+        constructor(text) {
+            this._parameters = JSON.parse(JSON.stringify(text, this._convertParams)) || {};
+        }
+
+        _convertParams(key, code) {
+            try {
+                return JSON.parse(code);
+            } catch (e) {
+                if (isNaN(code)) {
+                    if (!code) {
+                        return null;
+                    }
+                    try {
+                        if (code.indexOf("'") === 0 || code.indexOf('"') === 0) {
+                            return eval(code);//'または"を外す。
+                        }
+                        return !!code ? String(code) : null;
+                    } catch (e) {
+                        if (typeof {} === "object") {
+                            return code;
+                        }
+                        return !!code ? String(code) : null;
+                    }
+                } else {
+                    return String(code);
+                }
+            }
+        }
+
+        getParameters() {
+            return this._parameters;
+        }
+
+        setPluginName(name) {
+            this._parameters.pluginName = name;
+        }
+
+
+        getMetaTag(object, code) {
+            const data = object.meta[code];
+            let list = [];
+            if (data !== undefined) {
+                try {
+                    list = data.split(',');
+                } catch (error) {
+                    return this.getTextCodeMeta(data);
+                }
+                return list.map(a => this.getTextCodeMeta(a));
+            } else {
+                return undefined;
+            }
+        }
+
+        getTextCodeMeta(text) {
+            if (isNaN(text)) {
+                return text;
+            } else {
+                return Number(text);
+            }
+        }
+    };
+
+    const params = Nuun_PluginParams_DamagePopUpImg.getPluginParams(document.currentScript);
+    const pluginName = params.pluginName;
+
+    function NuunDamagePopUpImgManager() {
+        throw new Error("This is a static class");
+    }
+
+    window.NuunDamagePopUpImgManager = NuunDamagePopUpImgManager;
+
+    NuunDamagePopUpImgManager.params = function(code) {
+        switch (code) {
+            case 0:
+                return params.PopUpDamageImg || [];
+            case 1:
+                return params.BitmapBaseRows || 5;
+            case 2:
+                return params.HPDamageBaseRow;
+            case 3:
+                return params.HPRecoveryBaseRow;
+            case 4:
+                return params.MPDamageBaseRow;
+            case 5:
+                return params.MPRecoveryBaseRow;
+            case 6:
+                return params.TPDamageBaseRow;
+            case 7:
+                return params.TPRecoveryBaseRow;
+            case 8:
+                return params.MissBaseRow;
+            case 10:
+                return params.PopUpDamageImgVariable || 0;
+        }
+    };
+
+    NuunDamagePopUpImgManager.popUpDamageImg = function() {
+        if (this.params(10) === 0) return this.params(0)[0];
+        const imags = this.params(0);
+        return imags[$gameVariables.value(this.params(10)) - 1];
+    };
+
+    NuunDamagePopUpImgManager.loadPopUpDamageImg = function() {
+        const image = this.popUpDamageImg();
+        return !!image ? this.loadPictures(image) : null
+    };
+
+    NuunDamagePopUpImgManager.allLoadPopUpDamageImg = function() {
+        const images = this.params(0);
+        for (const image of images) {
+            if (!!image) {
+                this.loadPictures(image)
+            }
+        }
+    };
+
+    NuunDamagePopUpImgManager.loadPictures = function(filename) {
+        return ImageManager.loadBitmap("img/", filename);
+    };
 
     const _Scene_Boot_loadSystemImages = Scene_Boot.prototype.loadSystemImages;
     Scene_Boot.prototype.loadSystemImages = function() {
         _Scene_Boot_loadSystemImages.call(this);
-        if (PopUpDamageImg && PopUpDamageImg[0]) {
-            ImageManager.nuun_LoadPictures(PopUpDamageImg[0]);
-        }
+        NuunDamagePopUpImgManager.allLoadPopUpDamageImg();
     };
-
 
     const _Sprite_Damage_initialize = Sprite_Damage.prototype.initialize;
     Sprite_Damage.prototype.initialize = function() {
         _Sprite_Damage_initialize.call(this);
         if (this.constructor === Sprite_Damage) {
-            this._damageBitmap = (PopUpDamageImg && PopUpDamageImg[0]) ? ImageManager.nuun_LoadPictures(PopUpDamageImg[0]) : null;
+            this._damageBitmap = NuunDamagePopUpImgManager.loadPopUpDamageImg();
         }
         this._baseRow = 0;
         this._statusType = null;
@@ -240,15 +387,15 @@ Imported.NUUN_DamagePopUpImg = true;
     };
 
     Sprite_Damage.prototype.digitHeight = function() {
-        return this._damageBitmap ? this._damageBitmap.height / BitmapBaseRows : 0;
+        return this._damageBitmap ? this._damageBitmap.height / NuunDamagePopUpImgManager.params(1) : 0;
     };
-  
+
     const _Sprite_Damage_createBitmap = Sprite_Damage.prototype.createBitmap;
     Sprite_Damage.prototype.createBitmap = function(width, height) {
-        if (this._damageBitmap) {
-            return ImageManager.nuun_LoadPictures(PopUpDamageImg[0]);
+        if (!!this._damageBitmap) {
+            return this._damageBitmap;
         } else {
-            return _Sprite_Damage_createBitmap.call(this, width, height);
+            return _Sprite_Damage_createBitmap.apply(this, arguments);
         }
     };
 
@@ -258,7 +405,7 @@ Imported.NUUN_DamagePopUpImg = true;
                 child.bitmap.destroy();
             }
         }
-        Sprite.prototype.destroy.call(this, options);
+        Sprite.prototype.destroy.apply(this, arguments);
     };
 
     const _Sprite_Damage_setup = Sprite_Damage.prototype.setup;
@@ -274,7 +421,7 @@ Imported.NUUN_DamagePopUpImg = true;
         } else if (result.tpDamage !== 0) {
             this._statusType = 'tp';
         }
-        _Sprite_Damage_setup.call(this, target);
+        _Sprite_Damage_setup.apply(this, arguments);
     };
 
     const _Sprite_Damage_createMiss = Sprite_Damage.prototype.createMiss;
@@ -283,10 +430,10 @@ Imported.NUUN_DamagePopUpImg = true;
             const w = this.digitWidth();
             const h = this.digitHeight();
             const sprite = this.createChildSprite();
-            sprite.setFrame(0, MissBaseRow * h, 4 * w, h);
+            sprite.setFrame(0, NuunDamagePopUpImgManager.params(8) * h, 4 * w, h);
             sprite.dy = 0;
         } else {
-            _Sprite_Damage_createMiss.call(this);
+            _Sprite_Damage_createMiss.apply(this, arguments);
         }
     };
 
@@ -297,28 +444,29 @@ Imported.NUUN_DamagePopUpImg = true;
             const row = this.getBaseRow(value);
             const w = this.digitWidth();
             const h = this.digitHeight();
-        for (var i = 0; i < string.length; i++) {
-            const sprite = this.createChildSprite();
-            const n = Number(string[i]);
-            sprite.setFrame(n * w, row * h, w, h);
-            sprite.x = (i - (string.length - 1) / 2) * w;
-            sprite.dy = -i;
-        }
+            for (var i = 0; i < string.length; i++) {
+                const sprite = this.createChildSprite();
+                const n = Number(string[i]);
+                sprite.setFrame(n * w, row * h, w, h);
+                sprite.x = (i - (string.length - 1) / 2) * w;
+                sprite.dy = -i;
+            }
         } else {
-            _Sprite_Damage_createDigits.call(this, value);
+            _Sprite_Damage_createDigits.apply(this, arguments);
         }
     };
 
     Sprite_Damage.prototype.getBaseRow = function(value) {
         if (this._statusType === 'hp') {
-        return value > 0 ? HPDamageBaseRow : HPRecoveryBaseRow;
+        return value >= 0 ? NuunDamagePopUpImgManager.params(2) : NuunDamagePopUpImgManager.params(3);
         } if (this._statusType === 'mp') {
-        return value > 0 ? MPDamageBaseRow : MPRecoveryBaseRow;
+        return value >= 0 ? NuunDamagePopUpImgManager.params(4) : NuunDamagePopUpImgManager.params(5);
         } else if (this._statusType === 'tp') {
-        return value > 0 ? TPDamageBaseRow : TPRecoveryBaseRow;
+        return value >= 0 ? NuunDamagePopUpImgManager.params(6) : NuunDamagePopUpImgManager.params(7);
         } else {
-        return value > 0 ? 0 : 1;
+        return value >= 0 ? 0 : 1;
         }
     };
+
 
 })();

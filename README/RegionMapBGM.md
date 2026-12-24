@@ -1,5 +1,5 @@
 # [地域マップBGM](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_RegionMapBGM.js)
-# Ver.1.1.0
+# Ver.1.1.1
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_RegionMapBGM.js)
 #### 必須、前提プラグイン
 
@@ -17,6 +17,9 @@
 `<RegionMapBgm6:Field2,90,100,0>` プレイヤーがリージョンID６番の場所に入ったときに、Field2のBGMが再生されます。  
 
 ## 更新履歴
+2026/12/24 Ver.1.1.1  
+NUUN_SymbolEncounterの追跡BGMに対応。  
+マップ移動中は、地域BGMの取得および変更を行わないように修正。  
 2026/12/19 Ver.1.1.0  
 NUUN_Baseなしで実行できるように仕様を変更。  
 乗り物に搭乗している間は、地域BGMが適用されないように修正。  

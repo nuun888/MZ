@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Region Map BGM
  * @author NUUN
- * @version 1.1.0
+ * @version 1.1.1
  * 
  * @help
  * Change map BGM by region.
@@ -30,6 +30,9 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, or authorized retailers.
  * 
  * Log
+ * 12/24/2026 Ver.1.1.1
+ * Added support for the chase BGM feature in NUUN_SymbolEncounter.
+ * Modified the behavior to prevent regional BGM from being retrieved or changed during map transfers.
  * 12/19/2026 Ver.1.1.0
  * Changed the specifications so that the plugin can run without NUUN_Base.
  * Fixed an issue where regional BGM was applied while riding a vehicle.
@@ -112,7 +115,7 @@
  * @target MZ
  * @plugindesc 地域マップBGM
  * @author NUUN
- * @version 1.1.0
+ * @version 1.1.1
  * 
  * @help
  * リージョンによってマップBGMを変更します。
@@ -134,6 +137,9 @@
  * https://github.com/nuun888/MZ、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/24 Ver.1.1.1
+ * NUUN_SymbolEncounterの追跡BGMに対応。
+ * マップ移動中は、地域BGMの取得および変更を行わないように修正。
  * 2026/12/19 Ver.1.1.0
  * NUUN_Baseなしで実行できるように仕様を変更。
  * 乗り物に搭乗している間は、地域BGMが適用されないように修正。
@@ -343,7 +349,7 @@ Imported.NUUN_RegionMapBGM = true;
     };
 
     Game_Map.prototype.isRegionBgm = function() {
-        return !this._enabledRegionMapBgm && !$gamePlayer.isInVehicle();
+        return !this._enabledRegionMapBgm && !$gamePlayer.isInVehicle() && !this._symbolEncSavedBgm;
     };
 
     Game_Map.prototype.setEnabledRegionMapBgm = function(flag) {
@@ -355,10 +361,8 @@ Imported.NUUN_RegionMapBGM = true;
     };
 
     Game_Map.prototype.setRegionBgm = function() {
-        if (!this.isRegionBgm()) return;
-        const x = $gamePlayer._x;
-        const y = $gamePlayer._y;
-        const regionId = this.regionId(x, y);
+        if ($gamePlayer.isTransferring() || !this.isRegionBgm()) return;
+        const regionId = $gamePlayer.regionId();
         const regionData = this.mapId() +"region"+ regionId;
         if (regionData !== NuunRegionMapBGMManager.regionBgmData) {
             const regionBgm = this.getRegionBgm(regionId);
@@ -399,6 +403,12 @@ Imported.NUUN_RegionMapBGM = true;
             }
         }
         return null;
+    };
+
+    Game_Map.prototype.getCurrentRegionBgm = function() {
+        if ($gamePlayer.isTransferring() || this._enabledRegionMapBgm || $gamePlayer.isInVehicle()) return null;
+        const regionId = $gamePlayer.regionId();
+        return this.getRegionBgm(regionId) || ($dataMap.autoplayBgm ? $dataMap.bgm : null);
     };
 
     Game_Map.prototype.replayWalkingRegionBgm = function() {

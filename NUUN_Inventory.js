@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Inventory Slot Management(Free Version)
  * @author NUUN
- * @version 1.0.5
+ * @version 1.1.0
  * 
  * @help
  * Adds a slot-based inventory management system.
@@ -39,6 +39,10 @@
  * 
  * <NoLostItem> Prevents the item from being registered as a lost item when it cannot be obtained due to inventory limits.
  * 
+ * <ItemWeight:[num]> Sets the weight of an item, weapon, or armor.
+ * [num]: Weight
+ * If omitted, the weight is treated as 0.
+ * 
  * Controls
  * Item List Screen (Menu)
  * 
@@ -62,6 +66,19 @@
  * However, if the assigned button conflicts with an existing button mapping,
  * the discard operation will automatically switch to the Y button (top button).
  * 
+ * Redefinition
+ * Game_Actor.prototype.bestEquipItem
+ * Game_Actor.prototype.releaseUnequippableItems
+ * Game_Party.prototype.items
+ * Game_Party.prototype.weapons
+ * Game_Party.prototype.armors
+ * Game_Party.prototype.maxItems
+ * Scene_Equip.prototype.executeEquipChange
+ * Window_ItemList.prototype.makeItemList
+ * Window_ItemList.prototype.drawItemNumber
+ * Window_ItemList.prototype.numberWidth
+ * Window_ShopBuy.prototype.price
+ * 
  * Terms of Use
  * Credit: Optional
  * Commercial use: Possible
@@ -70,6 +87,18 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/25/2026 Ver.1.1.0
+ * Added a weight management system.
+ * Added a plugin command to increase or decrease the maximum weight capacity.
+ * Added a feature that reduces movement speed and disables dashing when the weight capacity is exceeded.
+ * Added an overweight check switch.
+ * Fixed an issue where unique item data was not correctly referenced when optimizing equipment.
+ * Fixed an issue where unique item data was not correctly referenced when changing equipment through event commands.
+ * Fixed the process for removing equipment that no longer meets the equipment requirements.
+ * Fixed the lost item registration process when obtaining items beyond the maximum item quantity.
+ * Fixed the mouse long-press detection when discarding items.
+ * Changed the internal processing of the item discard window.
+ * Revised and optimized some internal processes.
  * 12/8/2026 Ver.1.0.5
  * Fixed an issue where unique item data was not correctly referenced when selling items in the shop.
  * 12/7/2026 Ver.1.0.4
@@ -137,6 +166,17 @@
  * @min -999999999
  * @default 0
  * 
+ * @command GainPartyWeight
+ * @desc Adds the specified value to the maximum weight capacity.
+ * @text Increase Maximum Weight Capacity
+ * 
+ * @arg Weight
+ * @desc Specifies the amount to add to the maximum weight capacity.
+ * @text Weight Capacity to Add
+ * @type number
+ * @min -999999999
+ * @default 0
+ * 
  * @command GainLostItem
  * @text Retrieve Lost Items
  * @desc Retrieves items stored as lost items.
@@ -179,6 +219,32 @@
  * @desc Specifies the variable ID used to store the maximum number of inventory slots.
  * @type variable
  * @default 0
+ * 
+ * @param WeightSetting
+ * @text Weight Settings
+ * @default ------------------------------
+ * 
+ * @param WeightText
+ * @text Weight Display Text
+ * @desc Sets the label for weight displayed in the inventory info window.
+ * @type string
+ * @default Weight
+ * @parent WeightSetting
+ * 
+ * @param PartyDefaultMaxWeightCapacity
+ * @text Base Maximum Weight Capacity
+ * @desc Sets the base maximum weight capacity. Set to -1 for unlimited weight capacity.
+ * @type number
+ * @default 1000
+ * @min -1
+ * @parent WeightSetting
+ * 
+ * @param WeightCapacitySwitch
+ * @text Overweight Check Switch
+ * @desc Specifies the switch that turns ON when the carried weight exceeds the maximum weight capacity. Set to 0 to disable.
+ * @type switch
+ * @default 0
+ * @parent WeightSetting
  * 
  * @param InventoryInfoWindowSetting
  * @text Inventory Info Window Settings
@@ -335,7 +401,7 @@
  * @target MZ
  * @plugindesc インベントリスロット管理（無料版）
  * @author NUUN
- * @version 1.0.5
+ * @version 1.1.0
  * 
  * @help
  * インベントリにスロット管理機能を追加します。
@@ -364,6 +430,10 @@
  * 
  * <NoLostItem> 所持上限を超えて入手できなかった場合に、紛失アイテムとして登録しません。
  * 
+ * <ItemWeight:[num]> アイテム、武器、防具の重量を設定します。
+ * [num]:重量
+ * 未設定の場合は重量0として扱います。
+ * 
  * 
  * アイテム一覧画面（メニュー）
  * 
@@ -384,6 +454,19 @@
  * ゲームパッドのボタンコードが無効の場合は、ゲームパッドでアイテムを捨てることはできません。
  * ただし、設定したボタンが既存のキー割り当てと重複している場合は、Yボタン（上ボタン）でアイテムを捨てる操作に切り替わります。
  * 
+ * 再定義
+ * Game_Actor.prototype.bestEquipItem
+ * Game_Actor.prototype.releaseUnequippableItems
+ * Game_Party.prototype.items
+ * Game_Party.prototype.weapons
+ * Game_Party.prototype.armors
+ * Game_Party.prototype.maxItems
+ * Scene_Equip.prototype.executeEquipChange
+ * Window_ItemList.prototype.makeItemList
+ * Window_ItemList.prototype.drawItemNumber
+ * Window_ItemList.prototype.numberWidth
+ * Window_ShopBuy.prototype.price
+ * 
  * 利用規約
  * クレジット表記：任意
  * 商業利用：可能
@@ -392,6 +475,18 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/25 Ver.1.1.0
+ * 重量管理機能を追加。
+ * 最大所持重量を加算、減算するプラグインコマンドを追加。
+ * 重量超過時に移動速度が低下し、ダッシュができなくなる機能を追加。
+ * 重量超過判定スイッチを追加。
+ * 最強装備時に固有データが正しく参照されるように修正。
+ * イベントコマンドによる装備変更時に固有データが正しく参照されるように修正。
+ * 装備条件を満たさなくなった装備品の解除処理を修正。
+ * 最大所持数を超えてアイテムを入手した際の紛失アイテム登録処理を修正。
+ * アイテム破棄時のマウス長押し判定処理を修正。
+ * アイテム破棄ウィンドウの内部処理を変更。
+ * 一部処理の見直し及び最適化。
  * 2026/12/8 Ver.1.0.5
  * ショップ画面の売却で固有データが正しく参照されない問題を修正。
  * 2026/12/7 Ver.1.0.4
@@ -460,6 +555,16 @@
  * @min -999999999
  * @default 0
  * 
+ * @command GainPartyWeight
+ * @desc 最大所持重量を加算します。
+ * @text 最大所持重量加算
+ * 
+ * @arg Weight
+ * @desc 加算する最大所持重量を指定します。
+ * @text 加算最大所持重量
+ * @type number
+ * @min -999999999
+ * @default 0
  * 
  * @command GainLostItem
  * @desc 紛失アイテムを入手します。
@@ -503,6 +608,32 @@
  * @desc インベントリの最大スロット数を格納する変数IDを指定します。
  * @type variable
  * @default 0
+ * 
+ * @param WeightSetting
+ * @text 重量設定
+ * @default ------------------------------
+ * 
+ * @param WeightText
+ * @text 重量表示テキスト
+ * @desc インベントリ情報ウィンドウに表示する重量の項目名を設定します。
+ * @type string
+ * @default 重量
+ * @parent WeightSetting
+ * 
+ * @param PartyDefaultMaxWeightCapacity
+ * @text 基本最大所持重量
+ * @desc 基本最大所持重量を設定します。-1で無制限。
+ * @type number
+ * @default 1000
+ * @min -1
+ * @parent WeightSetting
+ * 
+ * @param WeightCapacitySwitch
+ * @text 重量超過判定スイッチ
+ * @desc 所持重量が最大所持重量を超えている場合にONになるスイッチを指定します。0で無効。
+ * @type switch
+ * @default 0
+ * @parent WeightSetting
  * 
  * @param InventoryInfoWindowSetting
  * @text インベントリ情報ウィンドウ設定
@@ -822,6 +953,12 @@ Imported.NUUN_Inventory = true;
                 return params.DiscardKeyName;
             case 13:
                 return params.ItemDiscardText;
+            case 50:
+                return params.PartyDefaultMaxWeightCapacity ?? -1;
+            case 51:
+                return params.WeightText;
+            case 53:
+                return params.WeightCapacitySwitch;
         }
     };
 
@@ -862,6 +999,10 @@ Imported.NUUN_Inventory = true;
     NuunInventoryManager.getItemSlotEquipTypeSealed = function(item) {
         return !!item ? item.traits.filter(trait => trait.code === Game_BattlerBase.TRAIT_EQUIP_SEAL).map(trait => trait.dataId) : [];
     };
+
+    NuunInventoryManager.isMaxWeightCapacity = function() {
+        return this.inventoryParams(50) >= 0;
+    };
     
 
     PluginManager.registerCommand(pluginName, 'IsAmountSlotItem', args => {
@@ -883,6 +1024,10 @@ Imported.NUUN_Inventory = true;
 
     PluginManager.registerCommand(pluginName, 'GainLostItem', args => {
         $gameParty.gainLostItem();
+    });
+
+    PluginManager.registerCommand(pluginName, 'GainPartyWeight', args => {
+        $gameParty.gainPartyWeight(Number(args.Weight));
     });
 
     const keyMapper = Input.keyMapper;
@@ -914,6 +1059,9 @@ Imported.NUUN_Inventory = true;
             this.armorSlot = [];
             this.maxSlot = NuunInventoryManager.inventoryParams(0);
             $gameVariables.setValue(NuunInventoryManager.inventoryParams(6), this.maxSlot);
+            this.maxWeight = NuunInventoryManager.inventoryParams(50);
+            this.totalWeight = 0;
+            this.adjustedMaxWeight = NaN;
         }
 
         getAllSlotNum() {
@@ -955,7 +1103,7 @@ Imported.NUUN_Inventory = true;
         gainSlotItem(item) {
             if (!item) return;
             const slot = this.getSlot(item);
-            const num = $gameParty.numItems(item);
+            const num = this.numItems(item);
             const slotNum = this.slotNumItems(item);
             const object = $gameParty.isUniqueItem(item) ? NuunInventoryManager.getEquipUniqueData() : null;//固有アイテムは1スロットに1つしか格納できない
             let remaining = num - slotNum;
@@ -978,18 +1126,18 @@ Imported.NUUN_Inventory = true;
                     slot.splice(index++, 0, container);
                     remaining -= addAmount;
                 }
-                this.refreshSlotIndex(slot, item);
                 const slotItemNum = this.slotNumItems(item);
                 if (num > slotItemNum) {
                     $gameParty.addLostItem(item, this.itemType(item), object, num - slotItemNum, true);
                 }
+                this.refreshSlot(slot, item);
             }
         }
 
         loseSlotItem(item) {
             if (!item) return;
             const slot = this.getSlot(item);
-            const num = $gameParty.numItems(item);
+            const num = this.numItems(item);
             const slotData = this.getSlotItemData(item, slot);
             let remaining = this.slotNumItems(item) - num;
             if (remaining <= 0) return;
@@ -1017,16 +1165,17 @@ Imported.NUUN_Inventory = true;
                     slot.splice(i, 1);
                 }
             }
-            this.refreshSlotIndex(slot, item);
+            this.refreshSlot(slot, item);
         }
 
-        refreshSlotIndex(slot, item) {
+        refreshSlot(slot, item) {
             let index = 0;
             for (const container of slot) {
                 if (container.itemId === item.id) {
                     container.index = index++;
                 }
             }
+            this.setTotalWeight();
         }
 
         getSlot(item) {
@@ -1050,6 +1199,11 @@ Imported.NUUN_Inventory = true;
             return list;
         }
 
+        inventoryEquips() {
+            const list = [...this.inventoryWeapons()];
+            Array.prototype.push.apply(list, this.inventoryArmors());
+            return list;
+        }
 
         inventoryItems() {
             return this.itemSlot || [];
@@ -1064,7 +1218,7 @@ Imported.NUUN_Inventory = true;
         }
 
         additionMaxSlotNum(num) {
-            this.maxSlot = Math.max(0, this.maxSlot + num); 
+            this.maxSlot = Math.max(1, this.maxSlot + num); 
             $gameVariables.setValue(NuunInventoryManager.inventoryParams(6), this.maxSlot);
         }
 
@@ -1074,6 +1228,18 @@ Imported.NUUN_Inventory = true;
 
         maxSlotNum() {
             return (this.maxSlot || Infinity) + (NuunInventoryManager.equipSwap ? 1 : 0);
+        }
+
+        numItems(item) {
+            return $gameParty.numItems(item);
+        }
+
+        maxItems(item) {
+            return $gameParty.maxItems(item);
+        }
+
+        maxSlotItems(item) {
+            return $gameParty.maxSlotItems(item);
         }
 
         slotNumItems(item) {
@@ -1141,6 +1307,56 @@ Imported.NUUN_Inventory = true;
             }
         }
 
+        setTotalWeight() {
+            if (NuunInventoryManager.isMaxWeightCapacity()) {
+                this.totalWeight = this.getAllSlotWeight();
+                this.weightOverSwitch();
+            }
+        }
+
+        weightOverSwitch() {
+            const switchId = NuunInventoryManager.inventoryParams(53);
+            if (switchId > 0) {
+                $gameSwitches.setValue(switchId, this.isOverWeight());
+            }
+        }
+
+        getMaxWeight() {
+            return this.maxWeight ?? NuunInventoryManager.inventoryParams(50);
+        }
+
+        getAllSlotWeight() {
+            return Math.round(this.getAllSlot().reduce((r, slot) => r + slot.getSlotWeight(), 0) * 10) / 10;
+        }
+
+        isOverWeight() {
+            if (!NuunInventoryManager.isMaxWeightCapacity()) return false;
+            const maxWeight = this.getAdjustedMaxWeight();
+            return this.getTotalWeight() > maxWeight;
+        }
+
+        getTotalWeight() {
+            if (this.totalWeight === undefined) this.setTotalWeight();
+            return this.totalWeight;
+        }
+
+        overWeightMoveSpeedRate() {
+            if (!NuunInventoryManager.isMaxWeightCapacity()) return 1.0;
+            const maxWeight = this.getAdjustedMaxWeight();
+            const weight = this.getTotalWeight();
+            return weight > maxWeight ? maxWeight / weight : 1.0;
+        }
+
+        gainPartyWeight(num) {
+            if (!NuunInventoryManager.isMaxWeightCapacity()) return;
+            this.maxWeight = Math.max(0, this.getMaxWeight() + num);
+            this.weightOverSwitch();
+        }
+
+        getAdjustedMaxWeight() {
+            return this.getMaxWeight();
+        }
+
     };
 
     window.Nuun_Inventory = Nuun_Inventory;
@@ -1189,6 +1405,15 @@ Imported.NUUN_Inventory = true;
 
     Nuun_ItemSlot.prototype.isUniqueItem = function() {
         return this.getSlotMaxNum() === 1;
+    };
+
+    Nuun_ItemSlot.prototype.getWeight = function() {
+        const item = NuunInventoryManager.slotItem(this);
+        return !!item && item.meta.ItemWeight ? (Number(NuunInventoryManager.getMetaCode(item, "ItemWeight")) || 0) : 0;
+    };
+
+    Nuun_ItemSlot.prototype.getSlotWeight = function() {
+        return Math.round((this.getWeight() * this.num) * 10) / 10;
     };
 
     window.Nuun_ItemSlot = Nuun_ItemSlot;
@@ -1256,26 +1481,79 @@ Imported.NUUN_Inventory = true;
         }
     };
 
+    const _Game_Actor_changeEquipById = Game_Actor.prototype.changeEquipById;
+    Game_Actor.prototype.changeEquipById = function(etypeId, itemId) {
+        const slotId = etypeId - 1;
+        const item = this.equipSlots()[slotId] === 1 ? $dataWeapons[itemId] : $dataArmors[itemId];
+        NuunInventoryManager.slotData = null;
+        if (item) {
+            NuunInventoryManager.slotData = $gameParty._inventory.getSlotItemData(item);
+        }
+        try {
+            _Game_Actor_changeEquipById.apply(this, arguments);
+        } finally {
+            NuunInventoryManager.slotData = null;
+        }
+    };
+
+    Game_Actor.prototype.bestEquipItem = function(slotId) {//再定義
+        const etypeId = this.equipSlots()[slotId];//
+        const items = $gameParty.getEquipsSlot().filter(equip => {
+            const item = NuunInventoryManager.slotItem(equip);
+            return item.etypeId === etypeId && this.canEquip(item);
+        });
+        let bestItem = null;
+        let bestSlot = null;
+        let bestPerformance = -1000;
+        for (let i = 0; i < items.length; i++) {
+            const equip = items[i];
+            const item = NuunInventoryManager.slotItem(equip);
+            const performance = this.calcEquipItemPerformance(item);
+            if (performance > bestPerformance) {
+                bestPerformance = performance;
+                bestItem = item;
+                bestSlot = equip;
+            }
+        }
+        NuunInventoryManager.slotData = bestSlot;
+        return bestItem;
+    };
+
+    Game_Actor.prototype.releaseUnequippableItems = function(forcing) {//再定義
+        for (;;) {
+            const slots = this.equipSlots();
+            const equips = this._equips;
+            let changed = false;
+            for (let i = 0; i < equips.length; i++) {
+                const equip = equips[i];
+                const item = equip.object();
+                if (item && (!this.canEquip(item) || item.etypeId !== slots[i])) {
+                    if (!forcing) {
+                        NuunInventoryManager.checkEquipSeal = true;
+                        NuunInventoryManager.setEquipUniqueData(equip.getUniqueObject());
+                        try {
+                            this.tradeItemWithParty(null, item);
+                        } finally {
+                            NuunInventoryManager.checkEquipSeal = false;
+                            NuunInventoryManager.setEquipUniqueData(null);
+                        }
+                    }
+                    equip.setObject(null);
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                break;
+            }
+        }
+    };
+
     const _Game_Actor_tradeItemWithParty = Game_Actor.prototype.tradeItemWithParty;
     Game_Actor.prototype.tradeItemWithParty = function(newItem, oldItem) {
-        if (NuunInventoryManager.checkEquipSeal) {
-            NuunInventoryManager.setEquipUniqueData(this.getReleaseEquipUniqueData(oldItem));
-        } else if (this.isItemSlotSealed(newItem, oldItem)) {
+        if (!NuunInventoryManager.checkEquipSeal && this.isItemSlotSealed(newItem, oldItem)) {
             return false;
         }
         return _Game_Actor_tradeItemWithParty.apply(this, arguments);
-    };
-
-    const _Game_Actor_releaseUnequippableItems = Game_Actor.prototype.releaseUnequippableItems;
-    Game_Actor.prototype.releaseUnequippableItems = function(forcing) {
-        NuunInventoryManager.equipSwap = false;
-        NuunInventoryManager.checkEquipSeal = true;
-        try {
-            _Game_Actor_releaseUnequippableItems.apply(this, arguments);
-        } finally {
-            NuunInventoryManager.checkEquipSeal = false;
-            NuunInventoryManager.setEquipUniqueData(null);
-        }
     };
 
     Game_Actor.prototype.getReleaseEquipUniqueData = function(item) {
@@ -1307,6 +1585,10 @@ Imported.NUUN_Inventory = true;
     };
 
 
+    Game_Party.prototype.partyWeightCapacity = function() {
+        return this._inventory.getMaxWeight();
+    };
+
     const _Game_Party_initAllItems = Game_Party.prototype.initAllItems;
     Game_Party.prototype.initAllItems = function() {
         _Game_Party_initAllItems.apply(this, arguments);
@@ -1330,7 +1612,7 @@ Imported.NUUN_Inventory = true;
         if (!item || amount < 0) return amount;
         const num = this.numItems(item);
         const maxNum = this.maxItems(item);
-        const gainNum = (maxNum - num) - amount;
+        const gainNum = Math.max(0, maxNum - num) - amount;
         if (gainNum < 0) {
             const slotData = NuunInventoryManager.getEquipUniqueData();
             this.addLostItem(item, this._inventory.itemType(item), slotData, -gainNum);
@@ -1378,10 +1660,19 @@ Imported.NUUN_Inventory = true;
         return this._inventory.getAllSlotNum();
     };
 
+    Game_Party.prototype.getEquipsSlot = function() {
+        return this._inventory.inventoryEquips();
+    };
+
     Game_Party.prototype.maxSlotItems = function(item) {
-        if ($dataItems[item.id] !== item) return 1;
-        if (item.meta.ItemUseCount) return 1;//使用回数がある場合は固有
+        if (this.isUniqueSlotItem(item)) return 1;
         return item.meta.MaxSlotItems ? Math.max(1, Number(NuunInventoryManager.getMetaCode(item, "MaxSlotItems"))) : NuunInventoryManager.inventoryParams(1);
+    };
+
+    Game_Party.prototype.isUniqueSlotItem = function(item) {
+        if ($dataItems[item.id] !== item) return true;
+        if (item.meta.ItemUseCount) return true;
+        return false;
     };
 
     Game_Party.prototype.setAdditionMaxSlotNum = function(num) {
@@ -1473,6 +1764,53 @@ Imported.NUUN_Inventory = true;
 
     Game_Party.prototype.maxDiscardNumberItem = function(item) {
         return this.isUniqueItem(item) ? this.maxSlotItems(item) : $gameParty.slotNumItems(item);
+    };
+
+    Game_Party.prototype.isOverWeight = function() {
+        return this._inventory.isOverWeight();
+    };
+
+    Game_Party.prototype.overWeightMoveSpeedRate = function() {
+        return this._inventory.overWeightMoveSpeedRate();
+    };
+
+    Game_Party.prototype.getInventoryMaxWeight = function() {
+        return this._inventory.getAdjustedMaxWeight();
+    };
+
+    Game_Party.prototype.getInventoryAllSlotWeight = function() {
+        return this._inventory.getTotalWeight();
+    };
+
+    Game_Party.prototype.setTotalWeight = function() {
+        NuunInventoryManager.refreshPartyWeightCapacity = true;
+        return this._inventory.setTotalWeight();
+    };
+
+    Game_Party.prototype.gainPartyWeight = function(num) {
+        return this._inventory.gainPartyWeight(num);
+    };
+
+
+    const _Game_Player_isDashing = Game_Player.prototype.isDashing;
+    Game_Player.prototype.isDashing = function() {
+        return _Game_Player_isDashing.apply(this, arguments) && !$gameParty.isOverWeight();
+    };
+
+    if (Game_Player.prototype.distancePerFrame == Game_CharacterBase.prototype.distancePerFrame) {
+        Game_Player.prototype.distancePerFrame = function() {
+            return Game_CharacterBase.prototype.distancePerFrame.apply(this, arguments);
+        };
+    }
+
+    const _Game_Player_distancePerFrame = Game_Player.prototype.distancePerFrame;
+    Game_Player.prototype.distancePerFrame = function() {
+        return _Game_Player_distancePerFrame.apply(this, arguments) * (this.isMoveRouteForcing() ? 1.0 : $gameParty.overWeightMoveSpeedRate());
+    };
+
+    const _Game_Player_canMove = Game_Player.prototype.canMove;
+    Game_Player.prototype.canMove = function() {
+        return _Game_Player_canMove.apply(this, arguments) && $gameParty.overWeightMoveSpeedRate() > 0;
     };
 
 
@@ -1693,6 +2031,9 @@ Imported.NUUN_Inventory = true;
 
     Window_ItemList.prototype.processTouch = function() {
         if (this.isHandled(NuunInventoryManager.inventoryParams(12) || "discard") && this.isOpenAndActive()) {
+            if (TouchInput.isTriggered()) {
+                this._longTouchTriggered = false;
+            }
             if (TouchInput.isPressed()) {
                 if (TouchInput.isLongPressed()) {
                     this._longTouchTriggered = true;
@@ -1753,7 +2094,11 @@ Imported.NUUN_Inventory = true;
         this.contents.clear();
         const item = this._item;
         const rect = this.itemRect(0);
+        const padding = this.itemPadding();
         this.drawItemSlot(rect.x, rect.y, 268);
+        if (NuunInventoryManager.isMaxWeightCapacity()) {
+            this.drawWeight(rect.x + 268 + padding * 2,rect.y, 268);
+        }
         if (!item) return;
         
     };
@@ -1766,6 +2111,18 @@ Imported.NUUN_Inventory = true;
         const max = $gameParty.getMaxSlotNum();
         const num = $gameParty.getSlotNum();
         const text = max === Infinity ? num : `${num} / ${max}`;
+        const textWidth = this.textWidth(name) + this.itemPadding();
+        this.drawText(text, x + textWidth, y, width - textWidth, "right");
+    };
+
+    Window_InventoryInfo.prototype.drawWeight = function(x, y, width) {
+        const name = NuunInventoryManager.inventoryParams(51);
+        this.changeTextColor(ColorManager.systemColor());
+        this.drawText(name, x, y, width);
+        this.resetTextColor();
+        const max = $gameParty.getInventoryMaxWeight();
+        const weight = $gameParty.getInventoryAllSlotWeight();
+        const text = `${weight} / ${max}`;
         const textWidth = this.textWidth(name) + this.itemPadding();
         this.drawText(text, x + textWidth, y, width - textWidth, "right");
     };

@@ -9,7 +9,7 @@
  * @target MZ
  * @plugindesc Random get items and money
  * @author NUUN
- * @version 1.4.0
+ * @version 1.4.1
  * 
  * @help
  * Randomly obtain items and money from the specified entries based on their assigned weights.
@@ -27,7 +27,7 @@
  * 1000: Obtain 1000 gold.
  * Math.randomInt(1000): Randomly obtain 0 to 999 gold.
  * Math.randomInt(1000) + 1: Randomly obtain 1 to 1000 gold.
- * $gameVariables.value(1): Obtain an amount of gold equal to the value of game variable ID 1.
+ * v[1]: Obtain an amount of gold equal to the value of game variable ID 1.
  * 
  * Message when item is acquired.
  * %1: Item name
@@ -47,6 +47,8 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/26/2026 Ver.1.4.1
+ * Added support for referencing game variables using v in JavaScript expressions.
  * 12/12/2026 Ver.1.4.0
  * Changed the specifications to allow the plugin to run without NUUN_Base.
  * Fixed an issue where the list ID of the selected entry was not retrieved correctly when entries were excluded from the lottery by conditional expressions.
@@ -194,7 +196,7 @@
  * @target MZ
  * @plugindesc アイテム、お金のランダム入手
  * @author NUUN
- * @version 1.4.0
+ * @version 1.4.1
  * 
  * @help
  * 指定した抽選対象から、設定された重みに応じてアイテムやお金をランダムに入手できます。
@@ -212,7 +214,7 @@
  * 1000：1000ゴールドを獲得
  * Math.randomInt(1000)：0～999ゴールドをランダムに獲得
  * Math.randomInt(1000) + 1：1～1000ゴールドをランダムに獲得
- * $gameVariables.value(1)：ゲーム変数ID1の値に応じた金額を獲得
+ * v[1]：ゲーム変数ID1の値に応じた金額を獲得
  * 
  * アイテム取得時のメッセージ
  * %1:アイテム名
@@ -234,6 +236,8 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/26 Ver.1.4.1
+ * JavaScript式でゲーム変数を参照する際に、vを使用する機能を追加しました。
  * 2026/12/12 Ver.1.4.0
  * NUUN_Baseなしで実行できるように仕様を変更。
  * 条件式によって抽選対象が除外された際に、当選した項目のリストIDが正しく取得されない問題を修正。
@@ -530,10 +534,11 @@ Imported.NUUN_RandomItems = true;
     };
 
     NuunRandomItemsManager.getEvalData = function(code) {
-        if (Number.isFinite(code)) {
+        if (Number.isFinite(Number(code))) {
             return Number(code);//数値なら
         } else {
             try {
+                const v = $gameVariables._data;
                 const value = eval(code);
                 return Number.isFinite(value) ? value : 0;
             } catch (error) {

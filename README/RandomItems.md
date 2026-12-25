@@ -1,5 +1,5 @@
 # [アイテム、お金のランダム入手](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_RandomItems.js)
-# Ver.1.4.0
+# Ver.1.4.1
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_RandomItems.js)
 #### 必須、前提プラグイン
 
@@ -34,7 +34,7 @@
 1000：1000ゴールドを獲得  
 Math.randomInt(1000)：0～999ゴールドをランダムに獲得  
 Math.randomInt(1000) + 1：1～1000ゴールドをランダムに獲得  
-$gameVariables.value(1)：ゲーム変数ID1の値に応じた金額を獲得  
+v[1]：ゲーム変数ID1の値に応じた金額を獲得  
 
 #### 重み
 取得するアイテム等の重みを指定します。
@@ -56,6 +56,8 @@ $gameVariables.value(1)：ゲーム変数ID1の値に応じた金額を獲得
 指定した金額取得時のアイコンIDをプラグインパラメータ「取得アイテムアイコンID」に代入します。
 
 ## 更新履歴  
+2026/12/26 Ver.1.4.1  
+JavaScript式でゲーム変数を参照する際に、vを使用する機能を追加しました。  
 2026/12/12 Ver.1.4.0  
 NUUN_Baseなしで実行できるように仕様を変更。  
 条件式によって抽選対象が除外された際に、当選した項目のリストIDが正しく取得されない問題を修正。  

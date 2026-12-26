@@ -3,6 +3,9 @@
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.js)  
 #### 必須、前提プラグイン
 
+## 有料版
+[booth](https://booth.pm/ja/items/9521121)  
+
 ## 概要
 インベントリにスロット管理機能を追加します。  
 使用回数など設定されているアイテム、および武器、防具は固有アイテムとなり1スロットにつき1個のみ格納されます。  

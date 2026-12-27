@@ -1,5 +1,5 @@
 # [ファストトラベル](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_FastTravel.js)
-# Ver.1.2.0
+# Ver.1.2.1
 [ダウンロード](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_FastTravel.js)  
 #### 無償ライセンス
 クレジット表記：任意  
@@ -55,6 +55,8 @@ $gameMap.openFastTravel([id], [x], [y]);
 `[y]`:移動先Y座標  
 
 ## 更新履歴
+2026/12/28 Ver.1.2.1  
+プレイヤーの位置を固定できる機能を追加。  
 2026/12/27 Ver.1.2.0  
 NUUN_Baseなしで実行できるように仕様を変更。  
 ファストトラベル設定を識別名で指定できる機能を追加。  

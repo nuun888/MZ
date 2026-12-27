@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Fast Travel (Free Version)
  * @author NUUN
- * @version 1.2.0
+ * @version 1.2.1
  * 
  * @help
  * Implements a fast travel system.
@@ -41,12 +41,13 @@
  * Terms of Use
  * Credit: Optional
  * Commercial use: Possible
- * Adult content: Possible
  * Modifications: Possible
  * Redistribution: Possible
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/28/2026 Ver.1.2.1
+ * Added the ability to fix the character sprite's position.
  * 12/27/2026 Ver.1.2.0
  * Changed the plugin to work without NUUN_Base.
  * Added the ability to specify fast travel settings by identifier name.
@@ -155,12 +156,21 @@
  * @type file
  * @dir img/characters/
  * @default 
+ * @parent CharacterSetting
  * 
  * @param FastTravelCharacterIndex
  * @text Character Sprite Index
  * @desc Specifies the character sprite index used during fast travel.
  * @type number
  * @default 0
+ * @parent CharacterSetting
+ * 
+ * @param FixedCharacter
+ * @text Fixed Character Sprite
+ * @desc Fixes the character sprite's position. If false, the character sprite follows the selected destination.
+ * @type boolean
+ * @default false
+ * @parent CharacterSetting
  * 
  * @param HelpWindowSetting
  * @text Help Window Settings
@@ -458,13 +468,14 @@
  * 利用規約
  * クレジット表記：任意
  * 商業利用：可能
- * 成人向け：可能
  * 改変：可能
  * 再配布：可能
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 
  * 更新履歴
+ * 2026/12/28 Ver.1.2.1
+ * キャラチップの位置を固定できる機能を追加。
  * 2026/12/27 Ver.1.2.0
  * NUUN_Baseなしで実行できるように仕様を変更。
  * ファストトラベル設定を識別名で指定できる機能を追加。
@@ -573,12 +584,21 @@
  * @type file
  * @dir img/characters/
  * @default 
+ * @parent CharacterSetting
  * 
  * @param FastTravelCharacterIndex
  * @text キャラチップインデックスID
  * @desc ファストラベル中のキャラチップのインデックスID。
  * @type number
  * @default 0
+ * @parent CharacterSetting
+ * 
+ * @param FixedCharacter
+ * @text キャラチップ固定
+ * @desc キャラチップの位置を固定します。falseの場合は選択中の移動先に追従します。
+ * @type boolean
+ * @default false
+ * @parent CharacterSetting
  * 
  * @param HelpWindowSetting
  * @text ヘルプウィンドウ設定
@@ -708,7 +728,7 @@
  * @desc 移動先マップの表示名を設定します。
  * @text マップ表示名
  * @type string
- * @default 
+ * @default
  * 
  * @param IconIndex
  * @desc アイコンインデックス。
@@ -1039,6 +1059,8 @@ Imported.NUUN_FastTravel = true;
                 return params.ButtonX;
             case 22:
                 return params.ButtonY;
+            case 26:
+                return params.FixedCharacter;
         }
     };
 
@@ -1090,6 +1112,10 @@ Imported.NUUN_FastTravel = true;
 
     NuunFastTravelManager.isEnabled = function(data) {
         return data.EnableSwitchId > 0 ? $gameSwitches.value(data.EnableSwitchId) : true;
+    };
+
+    NuunFastTravelManager.isFixedCharacter = function() {
+        return this.fastTravelParams(26);
     };
 
     NuunFastTravelManager.fastTravelListFilter = function(id) {
@@ -1161,7 +1187,7 @@ Imported.NUUN_FastTravel = true;
         setFastTravelSelect(id) {
             const list = NuunFastTravelManager.fastTravelListFilter(id);
             if (!list.length) return this.setIndex(-1);
-            if (this.index >= 0 && list[this.index]) {
+            if (this.index >= 0 && list[this.index] && NuunFastTravelManager.isEnabled(list[this.index])) {
                 return this.setInitFastTravelLocate(list, this.index);
             }
             const x = $gamePlayer._newX;
@@ -1184,6 +1210,7 @@ Imported.NUUN_FastTravel = true;
         }
 
         setInitFastTravelLocate(list, index) {
+            if (NuunFastTravelManager.isFixedCharacter()) return;
             const fastTravel = this.fastTravelAt(list, index);
             if (!fastTravel) return;
             if (!NuunFastTravelManager.isEnabled(fastTravel)) return;
@@ -1370,8 +1397,22 @@ Imported.NUUN_FastTravel = true;
     Scene_Map.prototype.openFastTravel = function(id) {
         this._fastTravel.show();
         this._fastTravel.setup(id);
-        this._fastTravel.select(NuunFastTravelManager.getFastTravelData().getIndex());
+        const index = NuunFastTravelManager.getFastTravelData().getIndex();
+        this._fastTravel.select(index);
+        if (NuunFastTravelManager.isFixedCharacter()) {
+            const event = this._fastTravel.getFastTravelEvent(index);
+            if (event) {
+                $gameMap.setFastTravelScrollPosition(event.x, event.y);
+            }
+        }
         this._fastTravel.activate();
+    };
+
+    Game_Map.prototype.setFastTravelScrollPosition = function(x, y) {//キャラクター固定用
+        this.startFastTravelScroll(x, y);
+        this._fastTravelScrollDuration = 1;
+        this._fastTravelScrollElapsed = 0;
+        this.updateFastTravelScroll();
     };
 
     Scene_Map.prototype.getFastTravelEvent = function() {
@@ -1397,15 +1438,6 @@ Imported.NUUN_FastTravel = true;
         }
     };
 
-
-    function Window_FastTravel() {
-        this.initialize(...arguments);
-    }
-    
-    Window_FastTravel.prototype = Object.create(Window_Selectable.prototype);
-    Window_FastTravel.prototype.constructor = Window_FastTravel;
-
-    window.Window_FastTravel = Window_FastTravel;
 
     function Window_FastTravel() {
         this.initialize(...arguments);
@@ -1494,7 +1526,9 @@ Imported.NUUN_FastTravel = true;
             $gameMap.clearFastTravelScroll();
             return;
         }
-        $gamePlayer.fastTravelLocate(event.x, event.y);
+        if (!NuunFastTravelManager.isFixedCharacter()) {
+            $gamePlayer.fastTravelLocate(event.x, event.y);
+        }
         $gameMap.startFastTravelScroll(event.x, event.y);
     };
 

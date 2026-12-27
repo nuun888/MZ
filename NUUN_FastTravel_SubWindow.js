@@ -2,30 +2,32 @@
  * NUUN_FastTravel_SubWindow.js
  * 
  * Copyright (C) 2025 NUUN
- * This software is released under the MIT License.
- * http://opensource.org/licenses/mit-license.php
  * -------------------------------------------------------------------------------------
  */
 /*:
  * @target MZ
  * @plugindesc Fast Travel Subwindow
  * @author NUUN
- * @base NUUN_Base
- * @base NUUN_MenuParamListBase
  * @base NUUN_FastTravel
- * @orderAfter NUUN_Base
- * @orderAfter NUUN_MenuParamListBase
  * @orderAfter NUUN_FastTravel
- * @version 1.0.0
+ * @version 1.1.0
  * 
  * @help
  * Displays a window that displays information about a specific location in FastTravel.
  * This plugin is an extension plugin for "NUUN_FastTravel".
  * 
  * Terms of Use
- * This plugin is distributed under the MIT license.
+ * Credit: Optional
+ * Commercial use: Possible
+ * Adult content: Possible
+ * Modifications: Possible
+ * Redistribution: Possible
+ * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/27/2026 Ver.1.1.0
+ * Changed the plugin to work without NUUN_Base and NUUN_MenuParamListBase.
+ * Added a fill display item.
  * 5/17/2025 Ver.1.0.0
  * First edition.
  * 
@@ -104,6 +106,8 @@
  * @value SubText
  * @option Line(1)(2)(3)(4)(5)(8)
  * @value HorzLine
+ * @option Fill(1)(2)(3)(4)(5)(8)(27)(28)
+ * @value Fill
  * @default None
  * 
  * @param X_Position
@@ -284,11 +288,7 @@
  * @target MZ
  * @plugindesc ファストトラベルサブウィンドウ
  * @author NUUN
- * @base NUUN_Base
- * @base NUUN_MenuParamListBase
  * @base NUUN_FastTravel
- * @orderAfter NUUN_Base
- * @orderAfter NUUN_MenuParamListBase
  * @orderAfter NUUN_FastTravel
  * @version 1.0.0
  * 
@@ -297,9 +297,17 @@
  * このプラグインはNUUN_FastTravelの拡張プラグインです。
  * 
  * 利用規約
- * このプラグインはMITライセンスで配布しています。
+ * クレジット表記：任意
+ * 商業利用：可能
+ * 成人向け：可能
+ * 改変：可能
+ * 再配布：可能
+ * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/27 Ver.1.1.0
+ * NUUN_Base、NUUN_MenuParamListBaseなしで実行できるように仕様を変更。
+ * 塗りつぶし項目を追加。
  * 2025/5/17 Ver.1.0.0
  * 初版
  * 
@@ -378,6 +386,8 @@
  * @value SubText
  * @option ライン(1)(2)(3)(4)(5)(8)
  * @value HorzLine
+ * @option 塗りつぶし(1)(2)(3)(4)(5)(8)(27)(28)
+ * @value Fill
  * @default None
  * 
  * @param X_Position
@@ -559,7 +569,25 @@ var Imported = Imported || {};
 Imported.NUUN_FastTravel_SubWindow = true;
 
 (() => {
-    const params = Nuun_PluginParams.getPluginParams(document.currentScript);
+    const params = Nuun_PluginParams_FastTravel.getPluginParams(document.currentScript);
+    const pluginName = params.pluginName;
+
+    NuunFastTravelManager.subWindowParams = function(code) {
+        switch (code) {
+            case 0:
+                return params.FastTravelSubParamList || [];
+            case 1:
+                return params.FastTravelSubWindowX;
+            case 2:
+                return params.FastTravelSubWindowY;
+            case 3:
+                return params.FastTravelSubWindowWidth;
+            case 4:
+                return params.FastTravelSubWindowRows;
+            case 5:
+                return params.FastTravelSubWindowVisible;
+        }
+    };
 
     const _Scene_Map_createFastTravel = Scene_Map.prototype.createFastTravel;
     Scene_Map.prototype.createFastTravel = function() {
@@ -575,20 +603,19 @@ Imported.NUUN_FastTravel_SubWindow = true;
     };
 
     Scene_Map.prototype.fastTravelSubWindowRect = function() {
-        const wx = params.FastTravelSubWindowX;
-        const wy = params.FastTravelSubWindowY;
-        const ww = params.FastTravelSubWindowWidth > 0 ? Math.min(params.FastTravelSubWindowWidth, Graphics.boxWidth - wx) : Graphics.boxWidth;
-        const wh = this.calcWindowHeight(params.FastTravelSubWindowRows, true);
+        const wx = NuunFastTravelManager.subWindowParams(1);
+        const wy = NuunFastTravelManager.subWindowParams(2);
+        const width = NuunFastTravelManager.subWindowParams(3);
+        const ww = Math.min(Graphics.boxWidth - wx, width > 0 ? width : Graphics.boxWidth);
+        const wh = this.calcWindowHeight(NuunFastTravelManager.subWindowParams(4), true);
         return new Rectangle(wx, wy, ww, wh);
     };
-
 
     Window_FastTravel.prototype.setFastTravelSubWindow = function(fastTravel) {
         if (this._setSubWindow) {
             this._setSubWindow.setFastTravel(fastTravel);
         }
     };
-
 
     function Window_FastTravelSub() {
         this.initialize(...arguments);
@@ -599,30 +626,56 @@ Imported.NUUN_FastTravel_SubWindow = true;
     
     Window_FastTravelSub.prototype.initialize = function(rect) {
         Window_Selectable.prototype.initialize.call(this, rect);
-        this.opacity = params.FastTravelSubWindowVisible ? 255 : 0;
-        this._contentsData = new Nuun_DrawFastTravelListData(this, params);
+        this.opacity = NuunFastTravelManager.subWindowParams(5) ? 255 : 0;
+        const list = NuunFastTravelManager.subWindowParams(0);
+        if (list.length > 0) {
+            this._contentsData = new Nuun_FastTravelListContents(this);
+        }
     };
 
     Window_FastTravelSub.prototype.setFastTravel = function(fastTravel) {
         this.contentsBack.clear();
+        this._item = fastTravel;
+        if (fastTravel && fastTravel.SubImgSetting) {
+            this.fastTravelSunImg(fastTravel.SubImgSetting);
+        }
+        this.refresh();
+    };
+    
+    Window_FastTravelSub.prototype.refresh = function() {
         this.contents.clear();
-        if (fastTravel) {
-            this._contentsData.setItem(fastTravel);
-            this.contentsBack.clear();
-            if (fastTravel.SubImgSetting) {
-                this.fastTravelSunImg(fastTravel.SubImgSetting)
-            }
-            this.refresh();
+        if (!this._contentsData) return;
+        const item = this._item;
+        if (!item) return;
+        const bitmap = this._contentsData.loadCheckBitmap(item);
+        if (bitmap && !bitmap.isReady()) {
+            bitmap.addLoadListener(() => {
+                if (this._item === item) {
+                    this.refresh();
+                }
+            });
+        } else {
+            this.drawItemContents(item);
+        }
+    };
+
+    Window_FastTravelSub.prototype.drawItemContents = function(item) {
+        if (this._contentsData) {
+            this._contentsData.setItem(item);
+            this._contentsData.refresh();
         }
     };
 
     Window_FastTravelSub.prototype.fastTravelSunImg = function(list) {
+        const item = this._item;
         list.forEach(img => {
             if (img.SubImage) {
-                const bitmap = ImageManager.nuun_LoadPictures(img.SubImage);
-                bitmap.addLoadListener(function() {
-                    this.drawSunImg(bitmap, img);
-                }.bind(this));
+                const bitmap = NuunFastTravelManager.LoadPictures(img.SubImage);
+                bitmap.addLoadListener(() => {
+                    if (this._item === item) {
+                        this.drawSunImg(bitmap, img);
+                    }
+                });
             }
         });
     };
@@ -644,110 +697,282 @@ Imported.NUUN_FastTravel_SubWindow = true;
         }   
     };
 
-    Window_FastTravelSub.prototype.refresh = function() {
-        this.contents.clear();
-        this._contentsData.refresh();
-    };
-
-    class Nuun_DrawFastTravelListData extends Nuun_DrawListData {
-        constructor(_window, param) {
-            super(_window, param);
-            this._item = null;
-            this._list = params.FastTravelSubParamList;
+    class Nuun_FastTravelListContents {
+        constructor(_window) {
+            this._window = _window;
+            this.language_Jp = $gameSystem.isJapanese();
+            this._list = NuunFastTravelManager.subWindowParams(0);
         }
-    
-        nuun_MaxContentsCols() {
+
+        maxContentsCols() {
             return 1;
         }
+
+        itemContentsWidth(width) {
+            return Math.floor(width / this.maxContentsCols()) - this._window.colSpacing() - 4;
+        }
+
+        itemWidth(width) {
+            return Math.floor(width / this.maxContentsCols());
+        }
     
+        systemWidth(swidth, width) {
+            return swidth > 0 ? swidth : Math.floor(width / 3);
+        }
+
         setItem(item) {
-               this._item = item;
+            this._item = item;
         }
-    
-        refresh() {
-            this.drawStatusContents(this._item);
+
+        getParamsList() {
+            return this._list;
         }
-    
-        drawItemImg(actor, index) {
-                
-        }
-    
-        nuun_DrawContentsMapName(data, x, y, width) {
-            const w = this._window;
-            if (this._item.IconIndex && this._item.IconIndex > 0) {
-                const iconY = y + (w.lineHeight() - ImageManager.iconHeight) / 2;
-                w.drawIcon(this._item.IconIndex, x, y + (iconY || 0));
-                const iconWidth = ImageManager.iconWidth + 4;
-                x += iconWidth;
-                width -= iconWidth;
+
+        loadCheckBitmap() {
+            let bitmap = null;
+            let loadBitmap = null;
+            const list = this.getParamsList();
+            if (!!list) {
+                for (const data of list) {
+                    switch (data.DateSelect) {
+                        case "Imges":
+                            if (!!data.ImgData) {
+                                loadBitmap = NuunFastTravelManager.LoadPictures(data.ImgData);
+                                if (loadBitmap && !loadBitmap.isReady()) {
+                                    bitmap = loadBitmap;
+                                }
+                            }
+                            break;
+                    }
+                }
             }
-            w.changeTextColor(NuunManager.getColorCode(data.NameColor));
-            const nameText = data.ParamName ? data.ParamName : this._item.FastTravelName;
-            this.nuun_SetContentsFontFace(data);
+            return bitmap;
+        }
+
+        isImage(data) {
+            switch (data.DateSelect) {
+                case "Image":
+                case "Fill":
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        refresh() {
+            if (this._item) {
+                this.itemRefresh();
+            }
+        }
+
+        itemRefresh() {
+            const w = this._window;
+            const rect = w.itemRect(0);
+            const itemWidth = this.itemWidth(rect.width);
+            const lineHeight = w.lineHeight();
+            const colSpacing = w.colSpacing();
+            const list = this.getParamsList();
+            for (const data of list) {
+                w.resetFontSettings();
+                const x_Position = data.X_Position;
+                const y_Position = data.Y_Position;
+                const position = Math.min(x_Position, this.maxContentsCols());
+                const x = (data.X_Coordinate || 0) + (itemWidth + colSpacing) * (position - 1);
+                const y = (y_Position - 1) * lineHeight + rect.y + (data.Y_Coordinate || 0);
+                const width = Math.min(data.ItemWidth && data.ItemWidth > 0 ? Math.min(data.ItemWidth, rect.width - x) : itemWidth, rect.width - x);
+                const height = (data.ImgHeight || w.innerHeight);
+                this.drawContentsBase(data, x + rect.x, y, width, height, this._item);
+            }
+        }
+
+        drawContentsBase(data, x, y, width, height, item) {
+            if (data.Conditions && !this.getEvalParam(data.Conditions)) return;
+            const method = 'drawContents' + data.DateSelect;
+            this[method](data, x, y, width, height, item);
+        }
+
+        drawContentsNone(data, x, y, width, item) {
+    
+        }
+
+        drawContentsHorzLine(data, x, y, width, height, item) {
+            const w = this._window;
+            const lineY = y + w.lineHeight() / 2 - 1;
+            w.contents.paintOpacity = 48;
+            w.contents.fillRect(x, lineY, width, 2, NuunFastTravelManager.getColorCode(data.NameColor));
+            w.contents.paintOpacity = 255;
+        }
+
+        drawContentsName(data, x, y, width) {
+            const w = this._window;
+            if (data.Icon && data.Icon > 0) {
+                if (_versionCheck()) {
+                    const iconY = y + (w.lineHeight() - ImageManager.iconHeight) / 2;
+                    const delta = ImageManager.standardIconWidth - ImageManager.iconWidth;
+                    const textMargin = ImageManager.standardIconWidth + 4;
+                    width = Math.max(0, width - textMargin);
+                    w.drawIcon(data.Icon, x + delta / 2, iconY + (data.IconY || 0));
+                    x += textMargin;
+                } else {//Ver.1.8.1以前
+                    w.drawIcon(data.Icon, x, y + (data.IconY || 0));
+                    const iconWidth = ImageManager.iconWidth + 4;
+                    x += iconWidth;
+                    width = Math.max(0, width - iconWidth);
+                }
+            }
+            w.contents.fontSize = $gameSystem.mainFontSize() + (data.FontSize || 0);
+            w.changeTextColor(NuunFastTravelManager.getColorCode(data.NameColor));
+            const nameText = data.ParamName ? data.ParamName : '';
+            this.setContentsFontFace(data);
             w.drawText(nameText, x, y, width, data.Align);
         }
-    
-        nuun_DrawContentsOrgParam(data, x, y, width) {
-            const map = $dataMap;
+
+        drawContentsMapName(data, x, y, width) {
             const w = this._window;
-            w.contents.fontSize = $gameSystem.mainFontSize() + (data.FontSize || 0);
-            if (data.Icon && data.Icon > 0) {
-                w.drawIcon(data.Icon, x, y + (data.IconY || 0));
-                const iconWidth = ImageManager.iconWidth + 4;
-                x += iconWidth;
-                width -= iconWidth;
-            }
-            w.changeTextColor(NuunManager.getColorCode(data.NameColor));
-            this.nuun_SetContentsFontFace(data);
-            const nameText = data.ParamName ? data.ParamName : '';
-            const textWidth = data.Align === 'left' && data.SystemItemWidth === 0 ? w.textWidth(nameText) : this.nuun_SystemWidth(data.SystemItemWidth, width);
-            w.drawText(nameText, x, y, textWidth);
-            w.resetTextColor();
-            if (data.DetaEval) {
-                this.nuun_SetContentsValueFontFace(data);
-                const padding = textWidth > 0 ? w.itemPadding() : 0;
-                const textParam = this.getStatusEvalParam(param, actor, enemy);
-                if (isNaN(textParam)) {
-                    w.nuun_DrawContentsParamUnitText(textParam, data, x + textWidth + padding, y, width - (textWidth + padding));
-                } else {
-                    const value = NuunManager.numPercentage(textParam, (data.Decimal - 2) || 0, true);
-                    w.nuun_DrawContentsParamUnitText(value, data, x + textWidth + padding, y, width - (textWidth + padding));
-                }       
-            }
+            this.drawContentsText(this._item.FastTravelName, data, x, y, width, this._item);
         }
 
-        nuun_DrawContentsVariable(data, x, y, width, actor) {
-            const map = $dataMap;
+        drawContentsOrgParam(data, x, y, width) {
             const w = this._window;
-            w.contents.fontSize = $gameSystem.mainFontSize() + (data.FontSize || 0);
-            if (data.Icon && data.Icon > 0) {
-                w.drawIcon(data.Icon, x, y + (data.IconY || 0));
-                const iconWidth = ImageManager.iconWidth + 4;
-                x += iconWidth;
-                width -= iconWidth;
+            let text = data.DetaEval ? this.getEvalParam(data.DetaEval) : "";
+            if (Number.isFinite(text)) {
+                text = NuunFastTravelManager.numPercentage(text, ((data.Decimal || 0) - 2) || 0, true);
             }
-            w.changeTextColor(NuunManager.getColorCode(data.NameColor));
-            this.nuun_SetContentsFontFace(data);
-            const nameText = data.ParamName ? data.ParamName : '';
-            const textWidth = data.Align === 'left' && data.SystemItemWidth === 0 ? w.textWidth(nameText) : this.nuun_SystemWidth(data.SystemItemWidth, width);
-            w.drawText(nameText, x, y, textWidth);
-            w.resetTextColor();
+            this.drawContentsText(text, data, x, y, width, this._item);
+        }
+
+        drawContentsVariable(data, x, y, width) {
+            const w = this._window;
             if (data.VariableId > 0) {
-                this.nuun_SetContentsValueFontFace(data);
-                const padding = textWidth > 0 ? w.itemPadding() : 0;
-                const textParam = $gameVariables.value(data.VariableId);
-                if (isNaN(textParam)) {
-                    w.nuun_DrawContentsParamUnitText(textParam, data, x + textWidth + padding, y, width - (textWidth + padding));
-                } else {
-                    const value = NuunManager.numPercentage(textParam, (data.Decimal - 2) || 0, true);
-                    w.nuun_DrawContentsParamUnitText(value, data, x + textWidth + padding, y, width - (textWidth + padding));
-                }       
+                let text = $gameVariables.value(data.VariableId);
+                if (Number.isFinite(text)) {
+                    text = NuunFastTravelManager.numPercentage(text, ((data.Decimal || 0) - 2) || 0, true);
+                }
+                this.drawContentsText(text, data, x, y, width, this._item);
             }
         }
 
-        nuun_DrawContentsSubText(data, x, y, width, actor) {
+        drawContentsSubText(data, x, y, width) {
             this._window.drawTextEx(this._item.SubText, x, y, width);
         }
-    }
+
+        drawContentsFreetext(data, x, y, width) {
+            this._window.drawTextEx(data.Text, x, y, width);
+        }
+
+        drawContentsImges(data, x, y, width, height) {
+            if (!data.ImgData) return;
+            const w = this._window;
+            const bitmap = NuunFastTravelManager.LoadPictures(data.ImgData);
+            if (!bitmap || !bitmap.isReady()) return;
+            const iw = bitmap.width;
+            const ih = bitmap.height;
+            if (iw <= 0 || ih <= 0) return;
+            const maxHeight = data.ImgMaxHeight > 0 ? data.ImgMaxHeight * w.lineHeight() : ih;
+            const scale = Math.min(1.0, maxHeight / ih);
+            const dw = Math.floor(iw * scale);
+            const dh = Math.floor(ih * scale);
+            w.contents.blt(bitmap, 0, 0, iw, ih, x, y, dw, dh);
+        }
+
+        drawContentsFill(data, x, y, width, height, actor) {
+            const w = this._window;
+            w.contents.paintOpacity = data.Opacity;
+            w.contents.fillRect(x, y, width, height, NuunFastTravelManager.getColorCode(data.NameColor));
+            w.changePaintOpacity(true);
+        }
+
+        drawContentsText(text, data, x, y, width, item, unit) {
+            const w = this._window;
+            if (data.Icon && data.Icon > 0) {
+                if (_versionCheck()) {
+                    const iconY = y + (w.lineHeight() - ImageManager.iconHeight) / 2;
+                    const delta = ImageManager.standardIconWidth - ImageManager.iconWidth;
+                    const textMargin = ImageManager.standardIconWidth + 4;
+                    width = Math.max(0, width - textMargin);
+                    w.drawIcon(data.Icon, x + delta / 2, iconY + (data.IconY || 0));
+                    x += textMargin;
+                } else {//Ver.1.8.1以前
+                    w.drawIcon(data.Icon, x, y + (data.IconY || 0));
+                    const iconWidth = ImageManager.iconWidth + 4;
+                    x += iconWidth;
+                    width = Math.max(0, width - iconWidth);
+                }
+            }
+            const nameText = data.ParamName || "";
+            w.contents.fontSize = $gameSystem.mainFontSize() + (data.FontSize || 0);
+            this.setContentsFontFace(data);
+            w.changeTextColor(NuunFastTravelManager.getColorCode(data.NameColor));
+            const textWidth = !nameText ? 0 : (data.Align === 'left' && data.SystemItemWidth === 0 ? w.textWidth(nameText) : this.systemWidth(data.SystemItemWidth, width));
+            w.drawText(nameText, x, y, textWidth);
+            w.resetTextColor();
+            this.setContentsValueFontFace(data);
+            const padding = textWidth > 0 ? w.itemPadding() : 0;
+            this.drawContentsParamUnitText(text, data, x + textWidth + padding, y, width - (textWidth + padding), unit);
+        }
+
+        drawContentsParamUnitText(text, data, x, y, width, unit) {
+            const w = this._window;
+            const padding = w.itemPadding();
+            const align = data.Align || 'right';
+            unit = !!data.paramUnit ? data.paramUnit : (unit || "");
+            if (!unit) {
+                w.drawText(text, x, y, width, align);
+                return;
+            }
+            this.setContentsFontFace(data);
+            const unitWidth = w.textWidth(unit) + padding;
+            this.setContentsValueFontFace(data);
+            const valueWidth = Math.max(0, width - unitWidth);
+            const textWidth = Math.min(w.textWidth(text), valueWidth);
+            w.drawText(text, x, y, valueWidth, align);
+            let unitX = 0;
+            if (align === 'left') {
+                unitX = x + textWidth + padding;
+            } else if (align === 'center') {
+                unitX = x + (valueWidth + textWidth) / 2 + padding;
+            } else {
+                unitX = x + valueWidth + padding;
+            }
+            w.changeTextColor(NuunFastTravelManager.getColorCode(data.NameColor));
+            this.setContentsFontFace(data);
+            w.drawText(unit, unitX, y, unitWidth - padding);
+        }
+
+        setContentsFontFace(data) {
+            this._window.contents.fontFace = data.FontFace ? data.FontFace : $gameSystem.mainFontFace();
+        }
+    
+        setContentsValueFontFace(data) {
+            this._window.contents.fontFace = data.ValueFontFace ? data.ValueFontFace : $gameSystem.mainFontFace();
+        }
+
+        getEvalParam(param) {
+            if (Number.isFinite(Number(param))) return Number(param);
+            try {
+                const v = $gameVariables._data;
+                const item = this._item;
+                const map = $dataMap;
+                return eval(param);
+            } catch (error) {
+                return 0;
+            }
+        }
+       
+    };
+
+    function _versionCheck() {
+        //MZ
+        switch (Utils.RPGMAKER_VERSION) {
+            case "1.9.0":
+            case "1.10.0":
+            case "1.11.0":
+            case "1.12.0":
+                return true;
+            default:
+                return false;
+        }
+    };
+
     
 })();

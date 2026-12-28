@@ -10,7 +10,7 @@
  * @author NUUN
  * @base NUUN_FastTravel
  * @orderAfter NUUN_FastTravel
- * @version 1.1.0
+ * @version 1.1.1
  * 
  * @help
  * Displays a window that displays information about a specific location in FastTravel.
@@ -25,6 +25,8 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 12/28/2026 Ver.1.1.1
+ * Added support for the paid version of NUUN_FastTravel.
  * 12/27/2026 Ver.1.1.0
  * Changed the plugin to work without NUUN_Base and NUUN_MenuParamListBase.
  * Added a fill display item.
@@ -90,10 +92,14 @@
  * @type select
  * @option None
  * @value None
- * @option Nane(1)(2)(3)(4)(5)(7)(8)(9)(11)(12)(14)(15)
+ * @option Name(1)(2)(3)(4)(5)(7)(8)(9)(11)(12)(14)(15)
  * @value Name
  * @option Map name(1)(2)(3)(4)(5)(7)(8)(9)(11)(12)(14)(15)
  * @value MapName
+ * @option Travel Cost(1)(2)(3)(4)(5)(6)(7)(8)(9)(10)(11)(12)(13)(14)(15)
+ * @value GoldCost
+ * @option Item Consumption(1)(2)(3)(4)(5)(11)(12)(13)
+ * @value ItemCost
  * @option Variable(1)(2)(3)(4)(5)(9)(11)(12)(13)(14)(15)(17)
  * @value Variable
  * @option Original parameter(1)(2)(3)(4)(5)(6)(7)(8)(9)(10)(11)(12)(13)(14)(15)(17)(18)
@@ -265,6 +271,23 @@
  * @text Other settings
  * @default ------------------------------
  * 
+ * @param ImgHeight
+ * @text Height(27)
+ * @desc Specifies the fill height. 0 uses the window's inner height.
+ * @type number
+ * @default 0
+ * @min 0
+ * @parent OtherSetting
+ *
+ * @param Opacity
+ * @text Opacity(28)
+ * @desc Specifies the fill opacity.
+ * @type number
+ * @default 255
+ * @min 0
+ * @max 255
+ * @parent OtherSetting
+ * 
  * @param Text
  * @desc Enter the text of the free text. (Text code can be used)
  * @text Free text text(35)
@@ -305,6 +328,8 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2026/12/28 Ver.1.1.1
+ * NUUN_FastTravel有料版の対応。
  * 2026/12/27 Ver.1.1.0
  * NUUN_Base、NUUN_MenuParamListBaseなしで実行できるように仕様を変更。
  * 塗りつぶし項目を追加。
@@ -374,6 +399,10 @@
  * @value Name
  * @option マップ名(1)(2)(3)(4)(5)(7)(8)(9)(11)(12)(14)(15)
  * @value MapName
+ * @option 移動費(1)(2)(3)(4)(5)(6)(7)(8)(9)(10)(11)(12)(13)(14)(15)
+ * @value GoldCost
+ * @option 移動アイテム消費(1)(2)(3)(4)(5)(11)(12)(13)
+ * @value ItemCost
  * @option 変数(1)(2)(3)(4)(5)(9)(11)(12)(13)(14)(15)(17)
  * @value Variable
  * @option 独自パラメータ(1)(2)(3)(4)(5)(6)(7)(8)(9)(10)(11)(12)(13)(14)(15)(16)(18)
@@ -545,6 +574,23 @@
  * @text その他設定
  * @default ------------------------------
  * 
+ * @param ImgHeight
+ * @text 縦幅(27)
+ * @desc 塗りつぶしの縦幅を指定します。0でウィンドウの内部縦幅になります。
+ * @type number
+ * @default 0
+ * @min 0
+ * @parent OtherSetting
+ *
+ * @param Opacity
+ * @text 不透明度(28)
+ * @desc 塗りつぶしの不透明度を指定します。
+ * @type number
+ * @default 255
+ * @min 0
+ * @max 255
+ * @parent OtherSetting
+ * 
  * @param Text
  * @desc フリーテキストのテキストを記入します。(制御文字使用可能)
  * @text フリーテキストのテキスト(35)
@@ -697,6 +743,11 @@ Imported.NUUN_FastTravel_SubWindow = true;
         }   
     };
 
+    Window_FastTravelSub.prototype.numberWidth = function() {
+        return this.textWidth("0000");
+    };
+
+
     class Nuun_FastTravelListContents {
         constructor(_window) {
             this._window = _window;
@@ -832,6 +883,28 @@ Imported.NUUN_FastTravel_SubWindow = true;
             this.drawContentsText(this._item.FastTravelName, data, x, y, width, this._item);
         }
 
+        drawContentsGoldCost(data, x, y, width) {
+            if (!NuunFastTravelManager.getFastTravelCost) return;//関数チェック
+            const w = this._window;
+            const cost = NuunFastTravelManager.getFastTravelCost(this._item);
+            this.drawContentsText(cost, data, x, y, width, this._item, TextManager.currencyUnit);
+        }
+
+        drawContentsItemCost(data, x, y, width) {
+            if (!NuunFastTravelManager.getFastTravelItemCost) return;//関数チェック
+            const item = $dataItems[this._item.ItemCost > 0 ? this._item.ItemCost : NuunFastTravelManager.fastTravelParams(47) ?? 0];
+            if (!item) return;
+            const w = this._window;
+            const cost = NuunFastTravelManager.getFastTravelItemCost(this._item);
+            w.contents.fontSize = $gameSystem.mainFontSize() + (data.FontSize || 0);
+            this.setContentsFontFace(data);
+            const costWidth = w.numberWidth();
+            w.drawItemName(item, x, y, Math.max(0, width - costWidth));
+            w.drawText("x", x, y, width - w.textWidth("00"), "right");
+            this.setContentsValueFontFace(data);
+            w.drawText(cost, x + width - costWidth, y, costWidth, "right");
+        }
+
         drawContentsOrgParam(data, x, y, width) {
             const w = this._window;
             let text = data.DetaEval ? this.getEvalParam(data.DetaEval) : "";
@@ -877,7 +950,7 @@ Imported.NUUN_FastTravel_SubWindow = true;
 
         drawContentsFill(data, x, y, width, height, actor) {
             const w = this._window;
-            w.contents.paintOpacity = data.Opacity;
+            w.contents.paintOpacity = data.Opacity ?? 255;
             w.contents.fillRect(x, y, width, height, NuunFastTravelManager.getColorCode(data.NameColor));
             w.changePaintOpacity(true);
         }

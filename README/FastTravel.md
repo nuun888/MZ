@@ -12,6 +12,7 @@
 
 #### オプションプラグイン
 サブウィンドウの設定のみ別プラグインの設定となりますのでVer.1.1.0での設定をコピペ等で移行してから更新を行ってください。  
+Ver.1.1.1
 [ファストトラベルサブウィンドウ](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_FastTravel_SubWindow.js)  
 
 ## 概要

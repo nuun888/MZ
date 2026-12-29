@@ -99,8 +99,10 @@ A：APNG対応(トリアコンタン様ApngPicture(APNGピクチャプラグイ�
 | リザルト | [リザルト(booth)](https://booth.pm/ja/items/8046406) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Result.pdf) | [Manual (English)](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Result_en.pdf) |
 | シンボルエンカウント | [シンボルエンカウント(booth)](https://booth.pm/ja/items/7504032) | [マニュアル](https://github.com/nuun888/MZ/blob/master/README/SymbolEncounter_r.md) | 1.6.0 |
 | ブレイクダメージ | [ブレイクダメージ(booth)](https://booth.pm/ja/items/7500971) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/BreakDamage.pdf) | [Manual (English)](https://raw.githubusercontent.com/nuun888/MZ/master/BreakDamage_en.pdf) |
-| 実績システム| [実績システム(booth)](https://booth.pm/ja/items/8506759) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/AchievementSystem.pdf) | [Manual (English)](https://raw.githubusercontent.com/nuun888/MZ/master/AchievementSystem_en.pdf) |
-|  |  |  |  ||
+| 実績システム| [実績システム(booth)](https://booth.pm/ja/items/8506759) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/AchievementSystem.pdf) | [Manual (English](https://raw.githubusercontent.com/nuun888/MZ/master/AchievementSystem_en.pdf) |
+| スキルツリー | [スキルツリー(booth)](https://booth.pm/ja/items/7456298) | [マニュアル](https://github.com/nuun888/MZ/blob/master/README/SkillTree.md) | |
+| インベントリスロット管理 | [インベントリスロット管理(booth)](https://booth.pm/ja/items/8046406) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.pdf) | [Manual (English](https://raw.githubusercontent.com/nuun888/MZ/master/NUUN_Inventory.pdf)|
+| ファストトラベル | [ファストトラベル(booth)](https://booth.pm/ja/items/9548986) | [マニュアル](https://raw.githubusercontent.com/nuun888/MZ/master/FastTravel.pdf) | [Manual (English](https://raw.githubusercontent.com/nuun888/MZ/master/FastTravel_en.pdf) |
 
 | コア　　　　　　　　　　　　　　　　　 | プラグイン　プラグイン数5　　　　　　　　　　 | 　　　　　　　　　　　　　　 | Ver |
 | ---------- | ------------- | ------------- | -------- |

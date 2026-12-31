@@ -8,9 +8,7 @@
  * @target MZ
  * @plugindesc Random Directional Movement
  * @author NUUN
- * @base NUUN_Base
- * @orderAfter NUUN_Base
- * @version 1.0.1
+ * @version 1.1.0
  * 
  * @help
  * Randomize directional key inputs during movement.
@@ -25,8 +23,11 @@
  * A separate plugin is required to disable mouse-based movement.
  * Such as the Touch Input Disable Plugin (by Triacontane).
  * 
+ * The region-based random direction feature allows you to customize directional key assignments within specified regions.
+ * If the key setting is left blank, key assignments will be randomized each time the player enters the region.
+ * 
  * Note field for traits
- * <RomdomKeyMove> If an actor with this trait is in the party, directional key input becomes randomized.
+ * <RandomKeyMove> If an actor with this trait is in the party, directional key input becomes randomized.
  * 
  * Terms of Use
  * Credit: Optional
@@ -37,6 +38,10 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 1/1/2027 Ver.1.1.0
+ * Changed the specifications so that the plugin can run without NUUN_Base.
+ * Modified the region-based random direction feature to randomize key assignments each time the player enters the region if the key setting is left blank.
+ * Optimized processing.
  * 5/2/2026 Ver.1.0.1
  * Modified the behavior so that no processing is performed on tiles with a region ID of 0.
  * 4/30/2026 Ver.1.0.0
@@ -65,9 +70,7 @@
  * @target MZ
  * @plugindesc 方向キーランダム移動
  * @author NUUN
- * @base NUUN_Base
- * @orderAfter NUUN_Base
- * @version 1.0.1
+ * @version 1.1.0
  * 
  * @help
  * 移動による方向キーの入力をランダム化します。
@@ -82,8 +85,11 @@
  * マウス操作での移動を無効にする場合は別途プラグインが必要です。
  * タッチ操作無効化プラグイン(トリアコンタン様)など
  * 
+ * リージョンランダム方向のキー設定で指定のリージョンの方向を指定できます。
+ * キー設定が設定されていない場合(空白)、そのリージョンに進入するたびにキーの割り当てがランダムになります。
+ * 
  * 特徴を有するメモ欄
- * <RomdomKeyMove> この特徴があるアクターがパーティ内に存在する場合、方向キーがランダムになります。
+ * <RandomKeyMove> この特徴があるアクターがパーティ内に存在する場合、方向キーがランダムになります。
  * 
  * 
  * 利用規約
@@ -95,6 +101,10 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2027/1/1
+ * NUUN_Baseなしで実行できるように仕様を変更。
+ * リージョンランダム方向でキー設定が空白の場合、そのリージョンに進入するたびにキーの割り当てをランダムに生成するように修正。
+ * 処理の最適化。
  * 2026/5/2 Ver.1.0.1
  * リージョンIDが0のタイルでは処理を行わないように修正。
  * 2026/4/30 Ver.1.0.0
@@ -131,8 +141,8 @@
  * 
  * @param RegionKeySetting
  * @text Key setting
- * @desc Assign the key.
- * @default {"DownKey":"down","LeftKey":"left","RightKey":"right","UpKey":"down"}
+ * @desc Assign the directional keys. If left blank, the key assignments will be randomized.
+ * @default {"DownKey":"down","LeftKey":"left","RightKey":"right","UpKey":"up"}
  * @type struct<KeySetting>
  * 
  */
@@ -147,8 +157,8 @@
  * 
  * @param RegionKeySetting
  * @text キー設定
- * @desc キーの割り当てを行います。
- * @default {"DownKey":"down","LeftKey":"left","RightKey":"right","UpKey":"down"}
+ * @desc キーの割り当てを行います。空白の場合は、キーの割り当てがランダムになります。
+ * @default {"DownKey":"down","LeftKey":"left","RightKey":"right","UpKey":"up"}
  * @type struct<KeySetting>
  * 
  */
@@ -208,7 +218,7 @@
  * @value down
  * @option Up
  * @value up
- * @default down
+ * @default up
  * 
  */
 /*~struct~KeySetting:ja
@@ -267,7 +277,7 @@
  * @value down
  * @option Up
  * @value up
- * @default down
+ * @default up
  * 
  */
 
@@ -275,22 +285,136 @@ var Imported = Imported || {};
 Imported.NUUN_RandomMove = true;
 
 (() => {
-    const params = Nuun_PluginParams.getPluginParams(document.currentScript);
+    class Nuun_PluginParams_RandomMove {
+        static getPluginParams(text) {//document.currentScript
+            try {
+                const name = String(Utils.extractFileName(text.src).split('.').shift());
+                const params = PluginManager.parameters(name);
+                if (params) {
+                    const pluginParam = new Nuun_PluginParamData(params);
+                    pluginParam.setPluginName(name);
+                    return pluginParam.getParameters();
+                }
+                return {pluginName: name};
+            } catch (error) {
+                const log = "Please update the core script to version 1.3.2 or later.";
+                throw ["ParameterError", log];
+            }
+        }
+    };
+
+    window.Nuun_PluginParams_RandomMove = Nuun_PluginParams_RandomMove;
+
+    class Nuun_PluginParamData {
+        constructor(text) {
+            this._parameters = JSON.parse(JSON.stringify(text, this._convertParams)) || {};
+        }
+
+        _convertParams(key, code) {
+            try {
+                return JSON.parse(code);
+            } catch (e) {
+                if (isNaN(code)) {
+                    if (!code) {
+                        return null;
+                    }
+                    try {
+                        if (code.indexOf("'") === 0 || code.indexOf('"') === 0) {
+                            return eval(code);//'または"を外す。
+                        }
+                        return !!code ? String(code) : null;
+                    } catch (e) {
+                        if (typeof {} === "object") {
+                            return code;
+                        }
+                        return !!code ? String(code) : null;
+                    }
+                } else {
+                    return String(code);
+                }
+            }
+        }
+
+        getParameters() {
+            return this._parameters;
+        }
+
+        setPluginName(name) {
+            this._parameters.pluginName = name;
+        }
+
+
+        getMetaTag(object, code) {
+            const data = object.meta[code];
+            let list = [];
+            if (data !== undefined) {
+                try {
+                    list = data.split(',');
+                } catch (error) {
+                    return this.getTextCodeMeta(data);
+                }
+                return list.map(a => this.getTextCodeMeta(a));
+            } else {
+                return undefined;
+            }
+        }
+
+        getTextCodeMeta(text) {
+            if (isNaN(text)) {
+                return text;
+            } else {
+                return Number(text);
+            }
+        }
+    };
+
+    const params = Nuun_PluginParams_RandomMove.getPluginParams(document.currentScript);
+    const pluginName = params.pluginName;
+
+    function NuunRandomMoveManager() {
+        throw new Error("This is a static class");
+    }
+
+    window.NuunRandomMoveManager = NuunRandomMoveManager;
+
+    NuunRandomMoveManager.params = function(code) {
+        switch (code) {
+            case 0:
+                return params.RandomKeySwitch;
+            case 1:
+                return params.RandomMovementDisabled;
+            case 2:
+                return params.RegionRandomKey;
+        }
+    };
+
+    NuunRandomMoveManager.getRandomMovementDisabled = function() {
+        return this.params(1) || []
+    };
+
+    NuunRandomMoveManager.isRandomKeySwitch = function() {
+        return $gameSwitches.value(this.params(0));
+    };
+
+    NuunRandomMoveManager.getRegionRandomKey = function() {
+        return this.params(2) || []
+    };
+
 
     Game_Actor.prototype.isKeyRomdomMove = function() {
-        return this.traitObjects().some(trait => !!trait && !!trait.meta.RomdomKeyMove);
+        return this.traitObjects().some(trait => !!trait && (!!trait.meta.RandomKeyMove || !!trait.meta.RomdomKeyMove));
     };
 
     Game_Party.prototype.isKeyRomdomMove = function() {
         return this.members().some(member => member.isKeyRomdomMove());
     };
 
-    
     const _Input_clear = Input.clear;
     Input.clear = function() {
         _Input_clear.apply(this, arguments);
         this._randomInput = null;
         this._regionKeyInput = null;
+        this._randomRegionId = 0;
     };
 
     const _Input_updateDirection = Input._updateDirection;
@@ -318,9 +442,9 @@ Imported.NUUN_RandomMove = true;
         const down = this.isPressed(Input._getInputKey(0)) ? 1 : 0;
         return down - up;
     };
-
+    
     Input.isRandomMoveInput = function() {
-        if (!!params.RandomMovementDisabled && params.RandomMovementDisabled.some(mapId => !!$gameMap && mapId === $gameMap.mapId())) {
+        if (NuunRandomMoveManager.getRandomMovementDisabled().some(mapId => !!$gameMap && mapId === $gameMap.mapId())) {
             return false;
         } else if (!this._regionKeyInput && !this._randomInput) {
             return false;
@@ -328,7 +452,7 @@ Imported.NUUN_RandomMove = true;
             return true;
         }
     };
-
+    
     Input._getInputKey = function(index) {
         if (!!this._regionKeyInput) {
             return this._regionKeyInput[index];
@@ -349,46 +473,59 @@ Imported.NUUN_RandomMove = true;
     };
 
     Input._setRandomKey = function() {
+        if (!(SceneManager._scene instanceof Scene_Map)) {
+            this._randomInput = null;
+            this._regionKeyInput = null;
+            return;
+        }
         if (this._isRegionRandomKey()) {
             return;
         } else if (this._isRandomMoveKey()) {//特徴及びスイッチによるランダムキー
             if (!!this._regionKeyInput || !!this._randomInput) return;
             this._randomInput = [];
             const dirs = ["down", "left", "right", "up"];
-            this._randomInput[0] = dirs.splice(Math.floor(Math.random() * dirs.length), 1);
-            this._randomInput[1] = dirs.splice(Math.floor(Math.random() * dirs.length), 1);
-            this._randomInput[2] = dirs.splice(Math.floor(Math.random() * dirs.length), 1);
-            this._randomInput[3] = dirs.splice(Math.floor(Math.random() * dirs.length), 1);
+            for (let i = 0; i < 4; i++) {
+                this._randomInput[i] = dirs.splice(Math.floor(Math.random() * dirs.length), 1)[0];
+            }
         } else {
             this._randomInput = null;
         }
     };
 
     Input.setRegionRandomKey = function(data) {
-        this._regionKeyInput = [];
         if (!!data.RegionKeySetting) {
+            this._regionKeyInput ??= [];
             this._regionKeyInput[0] = data.RegionKeySetting.DownKey;
             this._regionKeyInput[1] = data.RegionKeySetting.LeftKey;
             this._regionKeyInput[2] = data.RegionKeySetting.RightKey;
             this._regionKeyInput[3] = data.RegionKeySetting.UpKey;
         } else {
-            this._regionKeyInput = null;
+            if (this._regionKeyInput && this._randomRegionId === data.RegionId) return;
+            this._regionKeyInput = [];
+            const dirs = ["down", "left", "right", "up"];
+            for (let i = 0; i < 4; i++) {
+                this._regionKeyInput[i] = dirs.splice(Math.floor(Math.random() * dirs.length), 1)[0];
+            }
         }
+        this._randomRegionId = data.RegionId;
     };
 
     Input._isRandomMoveKey = function() {
         if (!$gameSwitches || !$gameParty) return false;
-        return $gameSwitches.value(params.RandomKeySwitch) || $gameParty.isKeyRomdomMove();
+        return NuunRandomMoveManager.isRandomKeySwitch() || $gameParty.isKeyRomdomMove();
     };
 
     Input._isRegionRandomKey = function() {
-        if (!$dataMap || !params.RegionRandomKey) {
+        if (!$dataMap || !NuunRandomMoveManager.params(2)) {
             this._regionKeyInput = null;
             return false;
         }
         const region = $gamePlayer.regionId();
-        if (region === 0) return false;
-        const find = params.RegionRandomKey.find(data => data.RegionId === region);
+        if (region === 0) {
+            this._regionKeyInput = null;
+            return false;
+        }
+        const find = NuunRandomMoveManager.getRegionRandomKey().find(data => data.RegionId === region);
         if (!!find) {
             this.setRegionRandomKey(find);//ランダムキーが設定されていても強制的に適用。
             return true;

@@ -8,7 +8,7 @@
  * @target MZ
  * @plugindesc Skill Tree
  * @author NUUN
- * @version 1.9.4
+ * @version 1.9.5
  * 
  * @help
  * Implement a tree-type skill learning system.
@@ -96,6 +96,17 @@
  * Support is not available for modified versions or downloads from sources other than https://github.com/nuun888/MZ, the official forum, or authorized retailers.
  * 
  * Log
+ * 1/2/2027 Ver.1.9.5
+ * Added 3-slice and 9-slice image display modes.
+ * Fixed an issue where variable costs were deducted again instead of being refunded when resetting the skill tree.
+ * Fixed an issue where the cost refund exclusion check was not performed correctly when multiple item costs were specified.
+ * Fixed an issue where skill trees could not be specified by their identifiers when resetting them via plugin commands.
+ * Fixed an issue where formulas specified for item, weapon, armor, and variable costs were not evaluated correctly.
+ * Fixed an issue where individual settings in the Skill Tree Learning Extension were not applied correctly.
+ * Fixed an issue where skills learned through the Skill Tree Learning Extension were not forgotten when resetting the skill tree.
+ * Fixed an issue where standard costs were not applied when custom cost settings were disabled in the Skill Tree Learning Extension.
+ * Fixed an issue where the maximum learning count was not checked correctly for normally learned skills.
+ * Fixed an issue where the skill tree and cost displays were not updated correctly after resetting the skill tree.
  * 12/20/2026 Ver.1.9.4
  * Changed the reset behavior so that if a skill learned through the Skill Tree is subsequently learned through normal means, its skill costs are refunded without forgetting the skill.
  * Fixed an issue where costs that were never paid for initially learned skills were refunded upon reset.
@@ -1819,7 +1830,7 @@
  * @target MZ
  * @plugindesc スキルツリー
  * @author NUUN
- * @version 1.9.3
+ * @version 1.9.5
  * 
  * @help
  * ツリー型のスキル習得システムを実装します。
@@ -1909,6 +1920,17 @@
  * https://github.com/nuun888/MZ、公式フォーラム、正規販売サイト以外からのダウンロード、改変済みの場合はサポートは対象外となります。
  * 
  * 更新履歴
+ * 2027/1/2 Ver.1.9.5
+ * 画像の表示方式に3スライス及び9スライスを追加。
+ * スキルツリーのリセット時に、変数コストが返却されず、再度減算されてしまう問題を修正。
+ * 複数のアイテムコストが設定されている場合に、コスト返却無効の判定が正しく行われない問題を修正。
+ * プラグインコマンドでスキルツリーをリセットする際に、識別名でスキルツリーを指定できない問題を修正。
+ * アイテム、武器、防具及び変数の消費コストに計算式を指定した場合、正しく計算されない問題を修正。
+ * スキル習得拡張の個別設定が正しく適用されない問題を修正。
+ * スキルツリーのリセット時に、スキル習得拡張で習得したスキルが忘却されない問題を修正。
+ * スキル習得拡張でコスト設定が無効の場合に、通常のコストが適用されない問題を修正。
+ * 通常習得したスキルの最大習得回数の判定が正しく行われない問題を修正。
+ * スキルツリーのリセット後に、スキルツリー及びコスト表示が正しく更新されない問題を修正。
  * 2026/12/20 Ver.1.9.4
  * スキルツリーで習得したスキルをその後通常習得した場合、リセット時にスキルコストを返却し、スキルは忘却しないように仕様を変更。
  * 初期習得スキルの未消費コストがリセット時に返却されてしまう問題を修正。
@@ -3205,6 +3227,19 @@
  * @default 0
  * @parent SingleImageSetting
  * 
+ * @param ContentsBackImageType
+ * @text コンテンツ背景画像タイプ
+ * @desc コンテンツ背景画像の表示タイプを指定します。
+ * @type select
+ * @option 一枚画像
+ * @value default
+ * @option 3スライス画像
+ * @value 3slice
+ * @option 9スライス画像
+ * @value 9slice
+ * @default default
+ * @parent SingleImageSetting
+ * 
  * @param BackgroundSetting
  * @text 背景設定
  * @default ------------------------------
@@ -3837,10 +3872,6 @@ Imported.NUUN_SkillTree = true;
         return new SkillTreeData(data, type, actor);
     };
 
-    NuunSkillTreeManager.getCountLearnSkillData = function(contents, data) {
-        return data;
-    };
-
     NuunSkillTreeManager.getLearnSkillIconFormula = function(data, text) {
         return text;
     };
@@ -3903,6 +3934,15 @@ Imported.NUUN_SkillTree = true;
         return this.getSkillTreeResetSkillId() === skillId;
     };
 
+    NuunSkillTreeManager.isNineSlice = function() {
+        return params.ContentsBackImageType === "9slice";
+    };
+
+    NuunSkillTreeManager.isThreeSlice = function() {
+        return params.ContentsBackImageType === "3slice";
+    };
+
+
     PluginManager.registerCommand(pluginName, 'ShowSkillTreeWindow', args => {
         SceneManager.push(Scene_SkillTree);
         _setActor = $gameActors.actor(Number(args.ActorId));
@@ -3919,7 +3959,7 @@ Imported.NUUN_SkillTree = true;
         if (Number(args.ActorId) > 0) {
             const actor = $gameActors.actor(Number(args.ActorId));
             if (!!args.SkillTreeType) {
-                _SkillTreeReset(actor, Number(args.SkillTreeType), !eval(args.ReturnSkillTreeCost));
+                _SkillTreeReset(actor, args.SkillTreeType, !eval(args.ReturnSkillTreeCost));
             } else {
                 _SkillTreeResets(actor, !eval(args.ReturnSkillTreeCost));
             }
@@ -4045,12 +4085,10 @@ Imported.NUUN_SkillTree = true;
 
     function _returnSkillTreeItem(data) {
         const list = data.item;
-        if ($dataItems[list[0]].meta.SkillTreeCostNoReturn) return;
         for (let i = 0; i < list.length; i++) {
-            if (!isNaN(list[i])) {
-                const item = $dataItems[list[i]];
-                $gameParty.gainItem(item, data.itemCost[i]);
-            }
+            const item = $dataItems[list[i]];
+            if (!item || item.meta.SkillTreeCostNoReturn) continue;
+            $gameParty.gainItem(item, data.itemCost[i]);
         }
     };
 
@@ -4082,7 +4120,7 @@ Imported.NUUN_SkillTree = true;
             if (!isNaN(list[i])) {
                 const val = list[i];
                 const value = $gameVariables.value(val);
-                $gameVariables.setValue(val, value - data.varCost[i]);
+                $gameVariables.setValue(val, value + data.varCost[i]);
             }
         }
     };
@@ -4144,11 +4182,7 @@ Imported.NUUN_SkillTree = true;
             this._upCursor = Number.isFinite(data.UpCursor) ? data.UpCursor : -1;
             this._rightCursor = Number.isFinite(data.RightCursor) ? data.RightCursor : -1;
             this._leftCursor = Number.isFinite(data.LeftCursor) ? data.LeftCursor : -1;
-            this.setCountLearnSkillData();
-            const exLearningData = NuunSkillTreeManager.getCountLearnSkillData(this._countLearnSkillData, data);
-            this.setupCost(exLearningData);
-            this.setupIcon(exLearningData);
-            this.updateCost();
+            this.refresh();
         }
 
         setSKillPointCost(data) {
@@ -4165,7 +4199,7 @@ Imported.NUUN_SkillTree = true;
             this._costGoldFormula = tagCost !== null ? tagCost : data.CostGold || 0;
         }
 
-        setupCost(data) {
+        setupCost(data = this._data) {
             this.setSKillPointCost(data);
             this.setItemCost(data, "SkillTreeItemCost", "Item");
             this.setItemCost(data, "SkillTreeItemWeapon", "Weapon");
@@ -4189,10 +4223,8 @@ Imported.NUUN_SkillTree = true;
 
         refresh() {
             this.setCountLearnSkillData();
-            const exLearningData = NuunSkillTreeManager.getCountLearnSkillData(this._countLearnSkillData, null);
-            if (!!exLearningData) {
-                this.setupCost(exLearningData);
-            }
+            const exLearningData = this.getCountLearnSkillData(this._countLearnSkillData);
+            this.setupCost(this.isCostValid() ? exLearningData : this._data);
             this.setupIcon(exLearningData);
             this.updateCost();
         }
@@ -4270,7 +4302,7 @@ Imported.NUUN_SkillTree = true;
             const tag4 = String("Consume" + type +"Cost");
             const tagCost = _getSkillCostTagList($dataSkills[this._id], tag);
             this[tag1] = tagCost !== null ? Number(tagCost[0]) : data[tag3] || 0;
-            this[tag2] = tagCost !== null ? Number(tagCost[1]) : Number(data[tag4]) || 0;
+            this[tag2] = tagCost !== null ? tagCost[1] : data[tag4] ?? 0;
         }
 
         getCode(text) {
@@ -4470,10 +4502,18 @@ Imported.NUUN_SkillTree = true;
             this._countLearnSkillData = this.getCountLearnSkillList();
         }
 
+        getCountLearnSkillData() {
+            return this._data;
+        }
+
         getCountLearnSkillList() {
             if (!Imported.NUUN_SkillTreeLearnEx) return null;
             if (!!this._data.SkillLearnExList) {
-                const data = {TypeId: this._data.TypeId, LearnDisplayMode: this._data.LearnDisplayMode, SkillLearnExList: this._data.SkillLearnExList};
+                const data = {
+                    SkillId: this._id, 
+                    TypeId: this._data.TypeId, 
+                    LearnDisplayMode: this._data.LearnDisplayMode, 
+                    SkillLearnExList: this._data.SkillLearnExList};
                 if (this.isLearnExData(data)) {
                     return this.isCountLearnExData(data.SkillLearnExList);
                 }
@@ -4492,8 +4532,12 @@ Imported.NUUN_SkillTree = true;
         getCountLearnSkill() {
             if (!Imported.NUUN_SkillTreeLearnEx) return null;
             if (!!this._data.SkillLearnExList) {
-                const data = {TypeId: this._data.TypeId, LearnDisplayMode: this._data.LearnDisplayMode, SkillLearnExList: this._data.SkillLearnExList};
-                return this.isLearnExData(data);
+                const data = {
+                    SkillId: this._id, 
+                    TypeId: this._data.TypeId, 
+                    LearnDisplayMode: this._data.LearnDisplayMode, 
+                    SkillLearnExList: this._data.SkillLearnExList};
+                return this.isLearnExData(data) ? data : null;
             }
             const list = NuunSkillTreeManager.getSkillTreeLearnExSetting();
             if (!list) return null;
@@ -4563,8 +4607,16 @@ Imported.NUUN_SkillTree = true;
         }
 
         removeLearnExSkill() {
-            if (!this._countLearnSkillList) return;
-            for (const data of this._countLearnSkillList) {
+            for (const data of this._countLearnSkillList || []) {
+                const skill = data.LearnSkillId;
+                if (skill > 0 && this._actor.isLearnedSkill(skill) && !this._actor.isSkillTreeLearn(skill)) {
+                    this._actor.forgetSkill(skill);
+                }
+            }
+
+            const list = this.getCountLearnSkill()?.SkillLearnExList;
+            if (!list) return;
+            for (const data of list) {
                 const skill = data.LearnSkillId;
                 if (skill > 0 && this._actor.isLearnedSkill(skill) && !this._actor.isSkillTreeLearn(skill)) {
                     this._actor.forgetSkill(skill);
@@ -4998,7 +5050,10 @@ Imported.NUUN_SkillTree = true;
         this._skillTreeWindow.setActor(actor);
         this._skillTreeCostWindow.setActor(actor);
         this._skillTreeStatusWindow.setActor(actor);
-        //EX以降記述
+        this.skipSkillTreeTypeWindow();
+    };
+
+    Scene_SkillTree.prototype.skipSkillTreeTypeWindow = function() {
         if (!this._skillTreeType.isSkillTreeTypeList()) {
             this._skillTreeType.deactivate();
             this.onSkillTreeTypeOk();
@@ -5396,12 +5451,70 @@ Imported.NUUN_SkillTree = true;
     };
 
     Window_SkillTree.prototype.drawSkillTreeImage = function(index) {
-        const data = this.itemAt(index);
         const rect = this.itemRect(index);
+        const data = this.itemAt(index);
         const bitmap = this.getSkillTreeContentsImage(index, data);
+        if (NuunSkillTreeManager.isNineSlice()) {
+            this.contentsBack9slice(bitmap, rect);
+        } else if (NuunSkillTreeManager.isThreeSlice()) {
+            this.contentsBack3slice(bitmap, rect);
+        } else {
+            this.contentsBack1slice(bitmap, rect);
+        }
+    };
+
+    Window_SkillTree.prototype.contentsBack1slice = function(bitmap, rect) {
         const w = bitmap.width;
         const h = bitmap.height;
         this.skillTreeContentsBack().blt(bitmap, 0, 0, w, h, rect.x, rect.y, rect.width, rect.height);
+    };
+
+    Window_SkillTree.prototype.contentsBack9slice = function(bitmap, rect) {
+        const contentsBackBlt = this.skillTreeContentsBack();
+        const drect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+        const srect = { x: 0, y: 0, width: bitmap.width, height: bitmap.height};
+        const m = bitmap.width / 3;
+        const sx = srect.x;
+        const sy = srect.y;
+        const sw = srect.width;
+        const sh = srect.height;
+        const dx = drect.x;
+        const dy = drect.y;
+        const dw = drect.width;
+        const dh = drect.height;
+        const smw = sw - m * 2;
+        const smh = sh - m * 2;
+        const dmw = dw - m * 2;
+        const dmh = dh - m * 2;
+        contentsBackBlt.blt(bitmap, sx, sy, m, m, dx, dy, m, m);
+        contentsBackBlt.blt(bitmap, sx + sw - m, sy, m, m, dx + dw - m, dy, m, m);
+        contentsBackBlt.blt(bitmap, sx, sy + sh - m, m, m, dx, dy + dh - m, m, m);
+        contentsBackBlt.blt(bitmap, sx + sw - m, sy + sh - m, m, m, dx + dw - m, dy + dh - m, m, m);
+        contentsBackBlt.blt(bitmap, sx + m, sy, smw, m, dx + m, dy, dmw, m);
+        contentsBackBlt.blt(bitmap, sx + m, sy + sh - m, smw, m, dx + m, dy + dh - m, dmw, m);
+        contentsBackBlt.blt(bitmap, sx, sy + m, m, smh, dx, dy + m, m, dmh);
+        contentsBackBlt.blt(bitmap, sx + sw - m, sy + m, m, smh, dx + dw - m, dy + m, m, dmh);
+        contentsBackBlt.blt(bitmap, sx + m, sy + m, smw, smh, dx + m, dy + m, dmw, dmh);
+    };
+
+    Window_SkillTree.prototype.contentsBack3slice = function(bitmap, rect) {
+        const contentsBackBlt = this.skillTreeContentsBack();
+        const drect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+        const srect = { x: 0, y: 0, width: bitmap.width, height: bitmap.height};
+        const m = bitmap.width / 3;
+        const sx = 0;
+        const sy = 0;
+        const sw = bitmap.width;
+        const sh = bitmap.height;
+        const dx = rect.x;
+        const dy = rect.y;
+        const dw = rect.width;
+        const dh = rect.height;
+        const smw = sw - m * 2;
+        const dmw = dw - m * 2;
+        contentsBackBlt.blt(bitmap, sx, sy, m, sh, dx, dy, m, dh);
+        contentsBackBlt.blt(bitmap, sx + m, sy, smw, sh, dx + m, dy, dmw, dh);
+        contentsBackBlt.blt(bitmap, sx + sw - m, sy, m, sh, dx + dw - m, dy, m, dh);
     };
 
     Window_SkillTree.prototype.skillTreeContentsBack = function() {
@@ -6249,6 +6362,8 @@ Imported.NUUN_SkillTree = true;
         SoundManager.playOk();
         _SkillTreeReset(this._actor, this._skillTreeId + 1, true);
         this.paySkillTreeResetCost();
+        this.refresh();
+        this.updateCostWindow();
         this._skillTreeStatusWindow.refresh();
         this._skillTreeCostWindow.refresh();
     };
@@ -7043,10 +7158,8 @@ Imported.NUUN_SkillTree = true;
         this.totalSp = (this.totalSp || 0) + sp;
     };
 
-    Game_Actor.prototype.isMultipleCount = function(skillId ,maxCount) {
-        this.initLearnSkillList();
-        const learnSkill = this._learnSkillTreeSkillList[skillId];
-        return maxCount <= (!!learnSkill ? learnSkill.count : 0);
+    Game_Actor.prototype.isMultipleCount = function(skillId, maxCount) {
+        return this.getSkillTreeCount(skillId) >= maxCount;
     };
 
     Game_Actor.prototype.getSkillTreeCount = function(skillId) {

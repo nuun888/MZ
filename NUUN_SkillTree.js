@@ -107,6 +107,7 @@
  * Fixed an issue where standard costs were not applied when custom cost settings were disabled in the Skill Tree Learning Extension.
  * Fixed an issue where the maximum learning count was not checked correctly for normally learned skills.
  * Fixed an issue where the skill tree and cost displays were not updated correctly after resetting the skill tree.
+ * Fixed missing and incorrect plugin parameter and plugin command definitions in the English version.
  * 12/20/2026 Ver.1.9.4
  * Changed the reset behavior so that if a skill learned through the Skill Tree is subsequently learned through normal means, its skill costs are refunded without forgetting the skill.
  * Fixed an issue where costs that were never paid for initially learned skills were refunded upon reset.
@@ -317,11 +318,11 @@
  * @min 0
  * @default 0
  * 
- * @arg SkillTreeId
+ * @arg SkillTreeType
  * @text Skill tree setting ID
  * @desc Specify the list ID or "Skill type identifier" of "Skill tree settings".
  * @type string
- * @default 0
+ * @default
  * 
  * @arg ReturnSkillTreeCost
  * @desc Skill costs are not refunded. (Costs that are not eligible for refund will not be refunded.)
@@ -698,7 +699,7 @@
  * @param SkillTypeWindow
  * @text Skill tree type window settings(Builder)
  * @desc Configure the Skill Tree Type window.
- * @default {"WindowX":"0","WindowY":"230","WindowWidth":"240"}
+ * @default {"WindowX":"0","WindowY":"134","WindowWidth":"240"}
  * @type struct<CommandWindowSetting>
  * @parent SkillTypeSetting
  * 
@@ -1381,6 +1382,40 @@
  * @min 1
  * @parent SpriteSheetSetting
  * 
+ * @param SingleImageSetting
+ * @text Single Image Settings
+ * @default ------------------------------
+ * @parent ImagsSetting
+ * 
+ * @param ContentsBackSingleImage
+ * @text Image Settings
+ * @desc Specifies the content background images. ID 1 is used as the default image.
+ * @type file[]
+ * @dir img/
+ * @default
+ * @parent SingleImageSetting
+ * 
+ * @param FocusImageId
+ * @text Focused Image ID
+ * @desc Specifies the image setting ID to use when focused.
+ * @type number
+ * @default 0
+ * @parent SingleImageSetting
+ * 
+ * @param ContentsBackImageType
+ * @text Content Background Image Type
+ * @desc Specifies the display type of the content background image.
+ * @type select
+ * @option Single Image
+ * @value default
+ * @option 3-Slice Image
+ * @value 3slice
+ * @option 9-Slice Image
+ * @value 9slice
+ * @default default
+ * @parent SingleImageSetting
+ * 
+ * 
  * @param BackgroundSetting
  * @text Background image
  * @default ------------------------------
@@ -1796,6 +1831,17 @@
  * @default 0
  * @parent FrameImageSetting
  * 
+ * @param FrameImageSettingEx
+ * @text Image Settings
+ * @default ------------------------------
+ *
+ * @param ImageId
+ * @text Image ID
+ * @desc Specifies the image setting ID. 0 uses the default image ID.
+ * @type number
+ * @default 0
+ * @parent FrameImageSettingEx
+ * 
  */
 /*~struct~LearnSE:
  * 
@@ -1931,6 +1977,7 @@
  * スキル習得拡張でコスト設定が無効の場合に、通常のコストが適用されない問題を修正。
  * 通常習得したスキルの最大習得回数の判定が正しく行われない問題を修正。
  * スキルツリーのリセット後に、スキルツリー及びコスト表示が正しく更新されない問題を修正。
+ * 英語版のプラグインパラメータ、プラグインコマンドの定義漏れ、定義ミスを修正。
  * 2026/12/20 Ver.1.9.4
  * スキルツリーで習得したスキルをその後通常習得した場合、リセット時にスキルコストを返却し、スキルは忘却しないように仕様を変更。
  * 初期習得スキルの未消費コストがリセット時に返却されてしまう問題を修正。
